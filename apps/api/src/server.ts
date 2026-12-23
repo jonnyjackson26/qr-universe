@@ -7,6 +7,7 @@ import { cleanUp } from './cleanup.ts'
 import type { Services } from './context.ts'
 import { connect, runMigrations } from './db/client.ts'
 import { readEnv } from './env.ts'
+import { website } from './web.ts'
 
 const env = readEnv()
 // Next to src/ in development, and next to dist/ in the Docker image.
@@ -26,7 +27,9 @@ const services: Services = {
   },
 }
 
-const server = serve({ fetch: createApp(services).fetch, port: env.PORT }, ({ port }) => {
+// API routes first, then the website's files.
+const app = createApp(services, env.WEB_DIR ? website(env.WEB_DIR) : undefined)
+const server = serve({ fetch: app.fetch, port: env.PORT }, ({ port }) => {
   console.log(`${env.APP_NAME} is running at ${env.PUBLIC_URL} (port ${port})`)
 })
 

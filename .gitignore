@@ -5,3 +5,9 @@ dist/
 !.env.example
 *.log
 .DS_Store
+build/
+.svelte-kit/
+.vercel/
+supabase/.temp/
+supabase/.branches/
+supabase/templates/

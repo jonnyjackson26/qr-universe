@@ -8,11 +8,16 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "pnpm --filter @qr-universe/api dev",
-    "build": "pnpm --filter @qr-universe/api build",
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "pnpm -r typecheck && tsc -p scripts",
     "db:generate": "pnpm --filter @qr-universe/api db:generate",
-    "smoke": "pnpm --filter @qr-universe/api smoke"
+    "smoke": "pnpm --filter @qr-universe/api smoke",
+    "cloud": "node scripts/cloud.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^7.1.2"
   }
 }

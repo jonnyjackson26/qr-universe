@@ -8,6 +8,8 @@ const schema = z.object({
   PUBLIC_URL: z.url().transform((url) => url.replace(/\/+$/, '')),
   PORT: z.coerce.number().default(3000),
   DATABASE_URL: z.string().min(1),
+  /** The built website. Left out, this is only an API. */
+  WEB_DIR: optional,
 
   /** The Supabase auth server. Self-hosted: http://auth:9999. Cloud: https://<ref>.supabase.co/auth/v1 */
   AUTH_URL: z.url().transform((url) => url.replace(/\/+$/, '')),
@@ -34,6 +36,10 @@ const schema = z.object({
   TWILIO_KEY_SECRET: optional,
   TWILIO_VERIFY_SID: optional,
 
+  /** Set to true when the auth server sends email some other way, like the dev mail catcher. */
+  EMAIL_ENABLED: z.stringbool().optional(),
+
+  /** The website's client ID first, then the apps'. */
   GOOGLE_CLIENT_IDS: list,
   /** iOS bundle IDs, plus the Services ID for the website. */
   APPLE_CLIENT_IDS: list,

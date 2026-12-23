@@ -25,6 +25,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build
       - name: Migrations match the schema
         run: pnpm db:generate && git diff --exit-code && test -z "$(git status --porcelain)"
 

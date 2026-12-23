@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file=../../.env --watch src/server.ts",
-    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.js --external:@resvg/resvg-js \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\"",
+    "build": "node build.ts",
     "test": "vitest run",
     "typecheck": "tsc -p .",
     "db:generate": "drizzle-kit generate",
@@ -22,7 +22,8 @@
     "hono": "^5.0.5",
     "jose": "^6.3.1",
     "postgres": "^4.3.0",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@vercel/functions": "^4.0.8"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.121.0",

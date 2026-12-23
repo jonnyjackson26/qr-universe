@@ -4,7 +4,7 @@ Rebuild qr-universe.com as an open source project that is easy to host yourself.
 
 ## Shape
 
-One server does everything: the API, scan redirects, Swagger docs, and later the website's files. Next to it run Postgres and Supabase's auth server. Hosted on Supabase cloud, the same code uses Supabase's database and auth instead.
+One server does everything: the API, scan redirects, Swagger docs and the website's files. Next to it run Postgres and Supabase's auth server. Hosted on Supabase cloud, the same code uses Supabase's database and auth instead.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -21,7 +21,9 @@ One server does everything: the API, scan redirects, Swagger docs, and later the
   - [ ] Try texts, Google and Apple with real accounts
 - [x] **2. API:** codes, redirects, pictures, stats, keys, limits, cleanup, Swagger
   - [ ] Scan locations when self-hosting (needs a local IP database; Vercel and Cloudflare already send them)
-- [ ] **3. Website:** create, style, download, dashboard, sign up
+- [x] **3. Website:** create, style, download, dashboard, sign up
+  - [ ] Put the hosted copy online at a beta address (`pnpm cloud`, then deploy)
+  - [ ] Apple sign-in on the website (needs a Services ID)
 - [ ] **4. Self-host release:** a published Docker image, and someone else following the README
 - [ ] **5. Launch:** import old codes, test on a beta address, switch qr-universe.com over
 - [ ] **6. Mobile:** create, style, share, stats, and an alert on the first scan
@@ -35,4 +37,6 @@ One server does everything: the API, scan redirects, Swagger docs, and later the
 - **Scans** store country, region, city, device, system and browser. Never the IP address. Bots and link previews don't count.
 - **The auth server is never public.** Our server passes on only the calls sign-in needs, and never reveals whether an address has an account.
 - **API keys** can manage codes. They can't touch the account or other keys.
+- **Hosting:** Vercel for the website and API, a new Supabase cloud project for data and sign-in. Vercel's free plan is for non-commercial use, so upgrade or move before charging for anything.
+- **Settings live in this repo.** `supabase/config.jsonc` and `vercel.json` hold them, and `pnpm cloud` applies them.
 - **Everything is free** for now.

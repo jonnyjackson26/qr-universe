@@ -1,6 +1,9 @@
 # For trying it out: catches every email at http://localhost:8025 instead of sending it.
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 services:
+  app:
+    environment:
+      EMAIL_ENABLED: "true"
   auth:
     environment:
       GOTRUE_SMTP_HOST: mail

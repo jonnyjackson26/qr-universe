@@ -30,7 +30,7 @@ export async function startServer(overrides: Record<string, string> = {}) {
     PUBLIC_URL: 'https://qr.example', DATABASE_URL: databaseUrl, AUTH_URL: fake.url, AUTH_JWT_SECRET: jwtSecret,
     CRON_SECRET: 'cron-secret-for-tests', TRUST_PROXY: 'true', GEO_HEADERS: 'vercel', ...overrides,
   })
-  const services: Services = { env, db, auth: createAuthClient(env), later: (work) => void pending.push(work) }
+  const services: Services = { env, db, auth: createAuthClient(env), later: (work) => void pending.push(Promise.resolve(work)) }
   const server = serve({ fetch: createApp(services).fetch, port: 0, hostname: '127.0.0.1' })
   await new Promise((resolve) => server.once('listening', resolve))
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`

@@ -1,0 +1,68 @@
+@import '@fontsource-variable/schibsted-grotesk';
+
+/*
+ * White page, black type, like the code itself. Yellow is the color a phone
+ * camera uses when it has found a code, and it means the same thing here:
+ * got it, ready to go. Nothing else is yellow.
+ */
+:root {
+  --paper: #fff;
+  --ink: #000;
+  --quiet: #666;
+  --line: #d9d9d9;
+  --found: #fc0;
+  --wrong: #c4001a;
+  --step: 0.5rem;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #000; --ink: #fff; --quiet: #a3a3a3; --line: #3d3d3d; --wrong: #ff7a85 }
+}
+
+*, *::before, *::after { box-sizing: border-box }
+html { background: var(--paper); -webkit-text-size-adjust: 100% }
+body {
+  margin: 0; color: var(--ink); background: var(--paper);
+  font: 400 1.0625rem/1.5 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+h1, h2, p { margin: 0; text-wrap: pretty }
+h1 { font-size: 1.75rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.015em }
+h2 { font-size: 1.0625rem; line-height: 1.3; font-weight: 650 }
+a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px }
+a:hover { text-decoration-thickness: 2px }
+button, input, select, textarea { font: inherit; color: inherit }
+button, a, input { touch-action: manipulation }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px }
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 1.125rem;
+  border: 2px solid var(--ink); background: var(--ink); color: var(--paper); font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.button:hover { background: var(--found); border-color: var(--found); color: #000 }
+.button.plain { background: none; color: var(--ink) }
+.button.plain:hover { background: var(--ink); border-color: var(--ink); color: var(--paper) }
+.button:disabled { opacity: 0.45; pointer-events: none }
+.link { padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; cursor: pointer }
+.link:hover { text-decoration-thickness: 2px }
+
+.field { display: grid; gap: 0.375rem }
+.field > span { font-weight: 600 }
+.field input:not([type='checkbox']), .field select {
+  width: 100%; min-height: 2.75rem; padding: 0 0.75rem; border: 2px solid var(--line); border-radius: 0; background: var(--paper);
+}
+.field input:hover, .field select:hover { border-color: var(--quiet) }
+.field input:focus, .field select:focus { border-color: var(--ink); outline: none }
+
+.quiet { color: var(--quiet) }
+.wrong { color: var(--wrong) }
+.page { width: min(100% - 2.5rem, 62rem); margin: 0 auto; padding: 2.5rem 0 5rem }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+/* The brackets around the input slide over to frame the finished code. */
+::view-transition-group(frame) { animation-duration: 380ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1) }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important }
+  * { transition: none !important }
+}

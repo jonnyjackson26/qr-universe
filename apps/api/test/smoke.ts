@@ -47,6 +47,15 @@ async function signIn(address: string) {
   return data.user!
 }
 
+for (const path of ['/', '/codes', '/privacy']) {
+  const res = await fetch(`${base}${path}`)
+  assert.equal(res.status, 200, path)
+  assert.match(await res.text(), /<html/, path)
+}
+assert.equal((await fetch(`${base}/no-such-page`)).status, 404)
+assert.equal(((await (await fetch(`${base}/config.json`)).json()) as any).signIn.email, true)
+step('the website loads')
+
 const address = `smoke-${Date.now()}@example.com`
 let accountId = ''
 

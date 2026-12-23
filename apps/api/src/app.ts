@@ -1,6 +1,7 @@
 import { swaggerUI } from '@hono/swagger-ui'
 import { OpenAPIHono } from '@hono/zod-openapi'
 import { sql } from 'drizzle-orm'
+import type { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
@@ -14,7 +15,7 @@ import { apiKeyRoutes, meRoutes } from './routes/account.ts'
 import { qrCodeRoutes } from './routes/qr-codes.ts'
 import { scanRoutes } from './routes/scan.ts'
 
-export function createApp(services: Services) {
+export function createApp(services: Services, website?: Hono) {
   const { env, db } = services
   const app = new OpenAPIHono<AppEnv>()
 
@@ -31,6 +32,7 @@ export function createApp(services: Services) {
   app.use('/*', async (c, next) => {
     await next()
     c.res.headers.set('x-content-type-options', 'nosniff')
+    c.res.headers.set('x-frame-options', 'DENY')
   })
   // Sign-in uses headers, never cookies, so any site may call the API.
   for (const path of ['/v1/*', '/auth/v1/*', '/functions/v1/*', '/openapi.json']) app.use(path, cors({ origin: '*', maxAge: 86400 }))
@@ -40,6 +42,18 @@ export function createApp(services: Services) {
     await db.execute(sql`select 1`)
     return c.json({ ok: true })
   })
+
+  // What the website needs to know about this copy.
+  app.get('/config.json', (c) =>
+    c.json({
+      appName: env.APP_NAME,
+      signIn: {
+        email: env.EMAIL_ENABLED ?? !!(env.RESEND_API_KEY && env.EMAIL_FROM),
+        phone: !!env.TWILIO_VERIFY_SID,
+        googleClientId: env.GOOGLE_CLIENT_IDS[0] ?? null,
+      },
+    }),
+  )
 
   app.route('/v1/qr-codes', qrCodeRoutes(services))
   app.route('/v1/api-keys', apiKeyRoutes(services))
@@ -75,5 +89,6 @@ export function createApp(services: Services) {
   })
   app.get('/docs', swaggerUI({ url: '/openapi.json', title: `${env.APP_NAME} API` }))
 
+  if (website) app.route('/', website)
   return app
 }

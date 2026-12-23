@@ -2,7 +2,7 @@
 
 Free, open source QR codes you can edit after printing. Make one without signing up, see how often it gets scanned, or do it all through an API. Host it yourself with one command.
 
-> **Early days.** The API and sign-in work. The website and mobile app come next. See [PLAN.md](PLAN.md).
+> **Early days.** The website, API and sign-in work. The mobile app comes next. See [PLAN.md](PLAN.md).
 
 - **Change the link, keep the print.** Codes point at a short link you control.
 - **Four kinds:** links, app stores (sends iPhone and Android to the right one), contact cards and Wi-Fi.
@@ -20,7 +20,7 @@ git clone https://github.com/jonnyjackson26/qr-universe && cd qr-universe
 docker compose up -d --build
 ```
 
-Open `/docs` on your server for the API.
+Open your address to make a code, or `/docs` for the API.
 
 **Pick the address carefully.** It is printed inside every code, so changing it later breaks codes people already printed.
 
@@ -34,6 +34,8 @@ Open `/docs` on your server for the API.
 | Text codes | A [Twilio Verify](https://www.twilio.com/docs/verify) service and API key |
 | Google | OAuth client IDs |
 | Apple | An Apple developer account |
+
+**Privacy and terms.** The pages in `apps/web/src/routes/privacy` and `terms` describe the hosted copy at qr-universe.com. Write your own before you let other people use yours.
 
 **Updating.** `git pull && docker compose up -d --build`. The database updates itself.
 
@@ -78,6 +80,8 @@ Changed `apps/api/src/db/schema.ts`? Run `pnpm db:generate` and commit the new m
 | Folder | What's in it |
 |---|---|
 | `apps/api` | The server: API, scans and sign-in |
+| `apps/web` | The website, built to plain files |
 | `packages/qr` | Draws codes. Shared by the API, website and app |
+| `scripts/cloud.ts` | Sets up the hosted copy on Supabase and Vercel. Self-hosters can skip it |
 
 [MIT](LICENSE)

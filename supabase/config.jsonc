@@ -1,0 +1,61 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Settings for the hosted copy. `pnpm cloud` pushes them; env(...) values come from
+  // the secrets on your computer and never touch this repo. Self-hosters don't need
+  // this: docker-compose.yml has the same settings.
+  "project_id": "qr-universe",
+
+  // Nothing talks to the database over the internet. Our server is the only way in.
+  "api": { "enabled": false },
+
+  "auth": {
+    "enabled": true,
+    "site_url": "env(PUBLIC_URL)",
+    "additional_redirect_urls": [],
+    "jwt_expiry": 3600,
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": true,
+    "enable_manual_linking": true,
+
+    "rate_limit": { "email_sent": 100, "sms_sent": 30, "anonymous_users": 30 },
+
+    "email": {
+      "enabled": true,
+      "double_confirm_changes": false,
+      "enable_confirmations": true,
+      "max_frequency": "1m",
+      "otp_length": 6,
+      "otp_expiry": 900,
+      "smtp": {
+        "enabled": true,
+        "host": "smtp.resend.com",
+        "port": 465,
+        "user": "resend",
+        "pass": "env(RESEND_API_KEY)",
+        "admin_email": "env(EMAIL_FROM)",
+        "sender_name": "QR Universe"
+      },
+      "template": {
+        "confirmation": { "subject": "{{ .Token }} is your QR Universe code", "content_path": "./supabase/templates/code-email.html" },
+        "magic_link": { "subject": "{{ .Token }} is your QR Universe code", "content_path": "./supabase/templates/code-email.html" }
+      }
+    },
+
+    "sms": {
+      "enabled": true,
+      "enable_confirmations": true,
+      "twilio_verify": {
+        "enabled": true,
+        "account_sid": "env(TWILIO_KEY_SID)",
+        "auth_token": "env(TWILIO_KEY_SECRET)",
+        "message_service_sid": "env(TWILIO_VERIFY_SID)"
+      }
+    },
+
+    "external": {
+      // Both hand us an ID token, so neither needs a client secret.
+      "google": { "enabled": true, "client_id": "env(GOOGLE_CLIENT_IDS)", "skip_nonce_check": true },
+      "apple": { "enabled": true, "client_id": "env(APPLE_CLIENT_IDS)" }
+    }
+  }
+}

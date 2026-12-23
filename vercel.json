@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm build && if [ \"$VERCEL_ENV\" = production ]; then node apps/api/dist/migrate.js; fi",
+  "outputDirectory": "apps/web/build",
+  "cleanUrls": true,
+  "regions": ["iad1"],
+  "functions": { "api/index.js": { "maxDuration": 30 } },
+  "crons": [{ "path": "/internal/cleanup", "schedule": "17 9 * * *" }],
+  "rewrites": [
+    { "source": "/(v1|auth/v1|functions/v1|r|internal|api/scan)/:path*", "destination": "/api" },
+    { "source": "/(docs|openapi.json|config.json|health)", "destination": "/api" },
+    { "source": "/(codes|account)", "destination": "/200" },
+    { "source": "/codes/:id", "destination": "/200" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "X-Frame-Options", "value": "DENY" }] }
+  ]
+}
