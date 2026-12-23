@@ -12,6 +12,8 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { createInterface } from 'node:readline/promises'
+import { Writable } from 'node:stream'
 import { parseArgs } from 'node:util'
 import { codeEmail } from '../apps/api/src/auth/email.ts'
 import type { Env } from '../apps/api/src/env.ts'
@@ -45,13 +47,11 @@ const secret = (name: string) => readKeys(join(secretsDir, name))
 
 const resend = secret('resend.txt')
 const twilio = secret('twilio.txt')
-const token = process.env.SUPABASE_ACCESS_TOKEN || secret('supabase.txt').SUPABASE_ACCESS_TOKEN
 const app = flags.app ? readKeys(join(resolve(flags.app), '.env.local')) : {}
 const appConfig = flags.app && existsSync(join(resolve(flags.app), 'app.config.ts')) ? readFileSync(join(resolve(flags.app), 'app.config.ts'), 'utf8') : ''
 const bundleId = appConfig.match(/const getUniqueIdentifier = [\s\S]*?\n\};/)?.[0].split('\n').find((line) => /return "/.test(line) && !/IS_DEV/.test(line))?.match(/"([^"]+)"/)?.[1]
 
 const needed: [label: string, value: unknown, fix: string][] = [
-  ['Supabase access token', token, `Make one at https://supabase.com/dashboard/account/tokens (signed in as the account that owns the project). Save it in ${join(secretsDir, 'supabase.txt')} as SUPABASE_ACCESS_TOKEN=...`],
   ['Resend key and domain', resend.RESEND_API_KEY && resend.RESEND_DOMAIN, 'Fill in resend.txt.'],
   ['Twilio API key', twilio.API_KEY_SID && twilio.API_KEY_CLIENT_SECRET, 'Fill in twilio.txt.'],
   ['Google client IDs', app.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID && app.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID, "Run the mobile app's setup first (the google step), then pass its folder with --app."],
@@ -62,6 +62,20 @@ for (const [label, value] of needed) console.log(`  ${value ? 'found  ' : 'MISSI
 const missing = needed.filter(([, value]) => !value)
 if (missing.length) stop(missing.map(([label, , fix]) => `${label}: ${fix}`).join('\n'))
 if (flags.check) process.exit(0)
+
+/** Used for this run only. It is never saved, and nothing that gets deployed has it. */
+async function askForToken(): Promise<string> {
+  if (process.env.SUPABASE_ACCESS_TOKEN) return process.env.SUPABASE_ACCESS_TOKEN
+  if (!process.stdin.isTTY) return stop('Run this in a terminal, or set SUPABASE_ACCESS_TOKEN.')
+  process.stdout.write('\nMake a Supabase token (you can delete it afterwards):\n  https://supabase.com/dashboard/account/tokens\nPaste it here, then press Enter. It stays hidden: ')
+  const hidden = new Writable({ write: (_chunk, _encoding, done) => done() })
+  const prompt = createInterface({ input: process.stdin, output: hidden, terminal: true })
+  const answer = (await prompt.question('')).trim()
+  prompt.close()
+  console.log()
+  return answer.startsWith('sbp_') ? answer : stop('That is not a Supabase access token. They start with sbp_.')
+}
+const token = await askForToken()
 
 async function supabase<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`https://api.supabase.com/v1/projects/${flags.project}${path}`, {
@@ -117,7 +131,7 @@ console.log('\nTwilio is ready')
 // 1. Sign-in settings. Supabase shows every change and asks before saving.
 mkdirSync('supabase/templates', { recursive: true })
 writeFileSync('supabase/templates/code-email.html', codeEmail({ APP_NAME: name, BRAND_COLOR: '#000000' } as Env).html)
-if (!run(['supabase@3', 'config', 'push', `--remote=${flags.project}`], { env: { ...shared, SUPABASE_ACCESS_TOKEN: token! } })) {
+if (!run(['supabase@3', 'config', 'push', `--remote=${flags.project}`], { env: { ...shared, SUPABASE_ACCESS_TOKEN: token } })) {
   stop('The sign-in settings were not saved. Nothing after this ran.')
 }
 
@@ -145,12 +159,14 @@ const settings: Record<string, string> = {
   CRON_SECRET: randomBytes(32).toString('hex'),
 }
 for (const [setting, value] of Object.entries(settings)) {
-  if (!run(['vercel@latest', 'env', 'add', setting, 'production', '--force'], { input: value })) stop(`Vercel didn't save ${setting}. Run this again.`)
+  if (!run(['vercel@latest', 'env', 'add', setting, '--environment', 'production', '--sensitive', '--force', '--yes'], { input: value })) stop(`Vercel didn't save ${setting}. Run this again.`)
 }
 
+// 4. The database password just changed, so the site needs a new deployment. It also updates the tables.
+if (!run(['vercel@latest', 'deploy', '--prod', '--yes'])) stop('The settings are saved, but the deployment failed. The reason is above.')
+
 console.log(`
-Done. The database password is new, so the site needs a fresh deploy. Two things left:
-  1. Deploy:  npx vercel deploy --prod
-  2. In Vercel, add the domain ${new URL(flags.url!).hostname} to the qr-universe project.
-For Google sign-in on the website, also add ${flags.url} as an authorized JavaScript origin:
+Done: ${flags.url}
+You can delete the Supabase token now.
+For Google sign-in on the website, add ${flags.url} as an authorized JavaScript origin:
   https://console.cloud.google.com/apis/credentials?project=${app.FIREBASE_PROJECT_ID ?? ''}`)

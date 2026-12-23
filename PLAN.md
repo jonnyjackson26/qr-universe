@@ -22,7 +22,7 @@ One server does everything: the API, scan redirects, Swagger docs and the websit
 - [x] **2. API:** codes, redirects, pictures, stats, keys, limits, cleanup, Swagger
   - [ ] Scan locations when self-hosting (needs a local IP database; Vercel and Cloudflare already send them)
 - [x] **3. Website:** create, style, download, dashboard, sign up
-  - [ ] Put the hosted copy online at a beta address (`pnpm cloud`, then deploy)
+  - [ ] Put the hosted copy online at a beta address (`pnpm cloud`)
   - [ ] Apple sign-in on the website (needs a Services ID)
 - [ ] **4. Self-host release:** a published Docker image, and someone else following the README
 - [ ] **5. Launch:** import old codes, test on a beta address, switch qr-universe.com over
