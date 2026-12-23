@@ -16,7 +16,7 @@ One server does everything: the API, scan redirects, Swagger docs, and later the
 
 ## Milestones
 
-- [ ] **1. Prove sign-in works** with the auth server alone. CI runs the whole story on every push: guest, email code, keep codes, delete account.
+- [x] **1. Prove sign-in works** with the auth server alone. CI runs the whole story on every push: guest, email code, keep codes, delete account.
   - [ ] Repeat on Supabase cloud
   - [ ] Try texts, Google and Apple with real accounts
 - [x] **2. API:** codes, redirects, pictures, stats, keys, limits, cleanup, Swagger
