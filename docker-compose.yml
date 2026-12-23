@@ -1,0 +1,111 @@
+# Everything QR Universe needs. Run ./setup.sh first: it writes .env.
+name: qr-universe
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      AUTH_URL: http://auth:9999
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      db: { condition: service_healthy }
+      auth: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      retries: 20
+
+  auth:
+    # Supabase's sign-in server, on its own.
+    image: supabase/gotrue:v2.196.0
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9999/health"]
+      interval: 5s
+      retries: 20
+    environment:
+      PORT: 9999
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_DB_DRIVER: postgres
+      DATABASE_URL: postgres://supabase_auth_admin:${AUTH_DB_PASSWORD}@db:5432/postgres
+      API_EXTERNAL_URL: ${PUBLIC_URL}/auth/v1
+      GOTRUE_SITE_URL: ${PUBLIC_URL}
+      GOTRUE_JWT_SECRET: ${AUTH_JWT_SECRET}
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_RATE_LIMIT_HEADER: X-Forwarded-For
+
+      # Guests make codes first and sign up later.
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "true"
+      GOTRUE_SECURITY_MANUAL_LINKING_ENABLED: "true"
+
+      # Email: 6-digit codes, no passwords. Nothing counts until a code proves it.
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_OTP_LENGTH: 6
+      GOTRUE_MAILER_OTP_EXP: 900
+      GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "false"
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://app:3000/internal/code-email.html
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://app:3000/internal/code-email.html
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "{{ .Token }} is your ${APP_NAME:-QR Universe} code"
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "{{ .Token }} is your ${APP_NAME:-QR Universe} code"
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: 100
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:-smtp.resend.com}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT:-465}
+      GOTRUE_SMTP_USER: ${SMTP_USER-resend}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS-${RESEND_API_KEY:-}}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${EMAIL_FROM:-}
+      GOTRUE_SMTP_SENDER_NAME: ${APP_NAME:-QR Universe}
+
+      # Texts, through Twilio Verify.
+      GOTRUE_EXTERNAL_PHONE_ENABLED: ${PHONE_ENABLED:-false}
+      GOTRUE_SMS_AUTOCONFIRM: "false"
+      GOTRUE_SMS_PROVIDER: twilio_verify
+      GOTRUE_SMS_TWILIO_VERIFY_ACCOUNT_SID: ${TWILIO_KEY_SID:-}
+      GOTRUE_SMS_TWILIO_VERIFY_AUTH_TOKEN: ${TWILIO_KEY_SECRET:-}
+      GOTRUE_SMS_TWILIO_VERIFY_MESSAGE_SERVICE_SID: ${TWILIO_VERIFY_SID:-}
+
+      # Google and Apple hand us an ID token, so neither needs a client secret.
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_ENABLED:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_IDS:-}
+      GOTRUE_EXTERNAL_GOOGLE_SKIP_NONCE_CHECK: "true"
+      GOTRUE_EXTERNAL_APPLE_ENABLED: ${APPLE_ENABLED:-false}
+      GOTRUE_EXTERNAL_APPLE_CLIENT_ID: ${APPLE_CLIENT_IDS:-}
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./docker/postgres/auth.sh:/docker-entrypoint-initdb.d/auth.sh:ro
+    healthcheck:
+      # Checks over the network, which only opens once first-time setup is done.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      retries: 30
+
+  # Optional HTTPS with automatic certificates: docker compose --profile https up -d
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${PUBLIC_URL} --to app:3000
+    ports: ["80:80", "443:443"]
+    volumes:
+      - caddy:/data
+
+volumes:
+  db:
+  caddy:

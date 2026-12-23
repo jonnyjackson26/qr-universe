@@ -1,0 +1,18 @@
+{
+  "name": "qr-universe",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @qr-universe/api dev",
+    "build": "pnpm --filter @qr-universe/api build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "db:generate": "pnpm --filter @qr-universe/api db:generate",
+    "smoke": "pnpm --filter @qr-universe/api smoke"
+  }
+}

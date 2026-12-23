@@ -1,0 +1,39 @@
+{
+  "name": "@qr-universe/api",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file=../../.env --watch src/server.ts",
+    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.js --external:@resvg/resvg-js \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\"",
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "db:generate": "drizzle-kit generate",
+    "smoke": "node test/smoke.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@hono/swagger-ui": "^0.6.4",
+    "@hono/zod-openapi": "^1.6.5",
+    "@qr-universe/qr": "workspace:*",
+    "@resvg/resvg-js": "^2.6.2",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.5",
+    "jose": "^6.3.1",
+    "postgres": "^4.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "@types/node": "^22.0.0",
+    "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "files": [
+    "dist",
+    "migrations"
+  ]
+}

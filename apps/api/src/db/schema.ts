@@ -1,0 +1,112 @@
+import { sql } from 'drizzle-orm'
+import { bigint, bigserial, check, index, integer, jsonb, pgSchema, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import type { QrStyle } from '@qr-universe/qr'
+import type { QrData, QrType } from '../lib/qr-types.ts'
+
+/**
+ * Everything lives in its own schema. Supabase cloud serves the `public` schema
+ * over the internet, and this one is never exposed: only the API reads it.
+ */
+export const app = pgSchema('app')
+
+const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+
+export const qrCodes = app.table(
+  'qr_codes',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** The part after /r/. Printed, so it never changes. */
+    shortCode: text('short_code').notNull().unique(),
+    /** The ID used by the old site, so codes printed before the rebuild keep working. */
+    legacyId: uuid('legacy_id').unique(),
+    ownerId: uuid('owner_id').notNull(),
+    name: text().notNull(),
+    type: text().$type<QrType>().notNull(),
+    data: jsonb().$type<QrData>().notNull(),
+    style: jsonb().$type<QrStyle>().notNull(),
+    /** Set for guests only. Scans stop here; the code is deleted 25 days later. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index('qr_codes_owner_idx').on(t.ownerId, t.createdAt, t.id),
+    index('qr_codes_expires_idx').on(t.expiresAt).where(sql`${t.expiresAt} is not null`),
+  ],
+)
+
+/** No IP addresses or coordinates, on purpose. */
+export const scans = app.table(
+  'scans',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    qrCodeId: uuid('qr_code_id').notNull().references(() => qrCodes.id, { onDelete: 'cascade' }),
+    scannedAt: timestamp('scanned_at', { withTimezone: true }).notNull().defaultNow(),
+    country: text(),
+    region: text(),
+    city: text(),
+    device: text().notNull(),
+    os: text().notNull(),
+    browser: text().notNull(),
+  },
+  (t) => [index('scans_code_time_idx').on(t.qrCodeId, t.scannedAt)],
+)
+
+export const apiKeys = app.table(
+  'api_keys',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull(),
+    name: text().notNull(),
+    /** The start of the key, to tell keys apart. The key itself is only stored hashed. */
+    prefix: text().notNull(),
+    keyHash: text('key_hash').notNull().unique(),
+    access: text().$type<'read' | 'write'>().notNull(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('api_keys_user_idx').on(t.userId), check('api_keys_access', sql`${t.access} in ('read', 'write')`)],
+)
+
+/** Codes for adding an email or phone to an account. Rows double as the send limit. */
+export const linkCodes = app.table(
+  'link_codes',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    userId: uuid('user_id').notNull(),
+    channel: text().$type<'email' | 'phone'>().notNull(),
+    target: text().notNull(),
+    /** Null for phones: Twilio checks those. */
+    codeHash: text('code_hash'),
+    attempts: integer().notNull().default(0),
+    createdAt: createdAt(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+  },
+  (t) => [index('link_codes_user_idx').on(t.userId, t.createdAt)],
+)
+
+export const rateLimits = app.table(
+  'rate_limits',
+  {
+    key: text().notNull(),
+    windowStart: bigint('window_start', { mode: 'number' }).notNull(),
+    count: integer().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
+)
+
+/** Destinations nobody may point a code at. Covers subdomains too. */
+export const blockedHosts = app.table('blocked_hosts', {
+  host: text().primaryKey(),
+  reason: text(),
+  createdAt: createdAt(),
+})
+
+export const reports = app.table('reports', {
+  id: bigserial({ mode: 'number' }).primaryKey(),
+  shortCode: text('short_code').notNull(),
+  /** What the code pointed at when it was reported. */
+  destination: text(),
+  reason: text().notNull(),
+  createdAt: createdAt(),
+})

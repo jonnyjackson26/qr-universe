@@ -1,0 +1,14 @@
+# For trying it out: catches every email at http://localhost:8025 instead of sending it.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+services:
+  auth:
+    environment:
+      GOTRUE_SMTP_HOST: mail
+      GOTRUE_SMTP_PORT: 1025
+      GOTRUE_SMTP_USER: ""
+      GOTRUE_SMTP_PASS: ""
+      GOTRUE_SMTP_ADMIN_EMAIL: codes@example.com
+      GOTRUE_SMTP_MAX_FREQUENCY: 1s
+  mail:
+    image: axllent/mailpit:v1.27
+    ports: ["8025:8025"]

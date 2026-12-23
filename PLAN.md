@@ -1,0 +1,38 @@
+# Plan
+
+Rebuild qr-universe.com as an open source project that is easy to host yourself. The old site ([qr-code-generator](https://github.com/jonnyjackson26/qr-code-generator)) stays as it is until this replaces it.
+
+## Shape
+
+One server does everything: the API, scan redirects, Swagger docs, and later the website's files. Next to it run Postgres and Supabase's auth server. Hosted on Supabase cloud, the same code uses Supabase's database and auth instead.
+
+| Part | Choice | Why |
+|---|---|---|
+| API | Hono, TypeScript | One language across web, API and mobile. Docs come from the same code that checks requests |
+| Data | Postgres, Drizzle migrations | Self-hosters get the same schema automatically |
+| Sign-in | Supabase auth, used only through our server | Same sign-in as RNTemplate: email codes (Resend), texts (Twilio Verify), Google, Apple |
+| Website | SvelteKit, built to plain files | Small, and the server can serve it |
+| Mobile | Expo app from RNTemplate, in a private repo | Already has sign-in, push and store releases |
+
+## Milestones
+
+- [ ] **1. Prove sign-in works** with the auth server alone. CI runs the whole story on every push: guest, email code, keep codes, delete account.
+  - [ ] Repeat on Supabase cloud
+  - [ ] Try texts, Google and Apple with real accounts
+- [x] **2. API:** codes, redirects, pictures, stats, keys, limits, cleanup, Swagger
+  - [ ] Scan locations when self-hosting (needs a local IP database; Vercel and Cloudflare already send them)
+- [ ] **3. Website:** create, style, download, dashboard, sign up
+- [ ] **4. Self-host release:** a published Docker image, and someone else following the README
+- [ ] **5. Launch:** import old codes, test on a beta address, switch qr-universe.com over
+- [ ] **6. Mobile:** create, style, share, stats, and an alert on the first scan
+
+## Decisions
+
+- **Guests** get an account only when they make their first code. Codes pause after 5 days and are deleted at 30. Signing up brings paused ones back.
+- **Signing up** uses the normal sign-in, then `POST /v1/me/claim-guest` moves the guest's codes over. It works the same for new and existing accounts and for every sign-in method.
+- **Links** look like `qr-universe.com/r/abc2345`. That is short enough for a 29 x 29 code. Old `/api/scan/...` links keep working.
+- **Wi-Fi codes** hold the password in the picture, because that is what phones read. They can't be edited, counted or paused.
+- **Scans** store country, region, city, device, system and browser. Never the IP address. Bots and link previews don't count.
+- **The auth server is never public.** Our server passes on only the calls sign-in needs, and never reveals whether an address has an account.
+- **API keys** can manage codes. They can't touch the account or other keys.
+- **Everything is free** for now.
