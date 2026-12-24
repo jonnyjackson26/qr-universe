@@ -14,9 +14,11 @@
     "typecheck": "pnpm -r typecheck && tsc -p scripts",
     "db:generate": "pnpm --filter @qr-universe/api db:generate",
     "smoke": "pnpm --filter @qr-universe/api smoke",
-    "cloud": "node scripts/cloud.ts"
+    "cloud": "node scripts/cloud.ts",
+    "icons": "node scripts/icons.ts"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^22.0.0",
     "typescript": "^7.1.2"
   }
