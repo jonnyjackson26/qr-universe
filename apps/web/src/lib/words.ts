@@ -23,3 +23,9 @@ export function looksLikeLink(value: string): boolean {
   const url = URL.parse(/^https?:\/\//i.test(text) ? text : `https://${text}`)
   return !!url && /^[^.].*\.[a-z0-9-]{2,}$/i.test(url.hostname) && !/^[a-z][a-z0-9+.-]*:(?!\/\/|\d)/i.test(text)
 }
+
+/** Numbers without a country code are read as US numbers. */
+export function toPhone(text: string): string {
+  const digits = text.replace(/\D/g, '')
+  return !text.trim().startsWith('+') && digits.length === 10 ? `+1${digits}` : `+${digits}`
+}

@@ -53,6 +53,9 @@
 
 <svelte:head>
   <title>QR Universe: free QR codes you can change after printing</title>
+  <meta property="og:title" content="QR codes you can change after printing" />
+  <meta property="og:description" content="Paste a link, get a QR code. Free, and no sign-up needed to start." />
+  <meta property="og:type" content="website" />
   <meta name="description" content="Paste a link, get a QR code. Change where it goes any time, even after you print it, and see how often it’s scanned. Free, and no sign-up needed to start." />
 </svelte:head>
 

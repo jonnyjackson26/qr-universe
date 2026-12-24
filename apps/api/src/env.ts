@@ -43,6 +43,8 @@ const schema = z.object({
   GOOGLE_CLIENT_IDS: list,
   /** iOS bundle IDs, plus the Services ID for the website. */
   APPLE_CLIENT_IDS: list,
+  /** The Services ID from Apple. Turns on Apple's button on the website. List it above too. */
+  APPLE_WEB_CLIENT_ID: optional,
   APPLE_TEAM_ID: optional,
   /** {"<client id>": {"keyId": "...", "p8": "<base64 of the .p8 file>"}} */
   APPLE_KEYS: optional.transform((value, ctx) => {

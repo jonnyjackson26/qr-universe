@@ -129,6 +129,29 @@ describe('the auth door', () => {
   })
 })
 
+describe('adding and removing Google', () => {
+  it('links it, refuses one that is taken, and keeps the last way in', async () => {
+    const auth = (visitor: ReturnType<TestServer['visitor']>) => visitor.supabase.auth
+    const user = t.visitor()
+    const { id } = await user.signIn('link-google@example.com')
+    expect((await auth(user).linkIdentity({ provider: 'google', token: 'g-1|me@gmail.com' })).error).toBeNull()
+
+    const again = t.visitor()
+    const { data } = await auth(again).signInWithIdToken({ provider: 'google', token: 'g-1|me@gmail.com' })
+    expect(data.user?.id).toBe(id)
+
+    const other = t.visitor()
+    await other.signIn('other-google@example.com')
+    expect((await auth(other).linkIdentity({ provider: 'google', token: 'g-1|me@gmail.com' })).error?.code).toBe('identity_already_exists')
+
+    const [only] = (await auth(user).getUser()).data.user!.identities!
+    expect((await auth(user).unlinkIdentity(only!)).error?.code).toBe('single_identity_not_deletable')
+    await auth(user).linkIdentity({ provider: 'apple', token: 'a-1', nonce: 'n' })
+    expect((await auth(user).unlinkIdentity(only!)).error).toBeNull()
+    expect((await auth(user).getUser()).data.user!.identities!.map((item) => item.provider)).toEqual(['apple'])
+  })
+})
+
 describe('adding an email or phone', () => {
   const invoke = async (visitor: ReturnType<TestServer['visitor']>, body: Record<string, string>) => {
     const { data, error } = await visitor.supabase.functions.invoke('link-code', { body })

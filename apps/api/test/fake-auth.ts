@@ -18,7 +18,7 @@ export async function startFakeAuth(databaseUrl: string, jwtSecret: string) {
   const refresh = new Map<string, string>()
   const requests: { method: string; path: string; headers: IncomingMessage['headers'] }[] = []
 
-  type User = { id: string; email: string | null; phone: string | null; is_anonymous: boolean; identities: unknown[] }
+  type User = { id: string; email: string | null; phone: string | null; is_anonymous: boolean; identities: { identity_id: string; provider: string; identity_data: { sub: string; email?: string } }[] }
   const find = async (id: string) => (await sql<User[]>`select * from auth.users where id = ${id}`)[0]
 
   const token = (user: Pick<User, 'id' | 'is_anonymous'>, options: { signedInAt?: number; expiresIn?: number } = {}) => {
@@ -80,6 +80,30 @@ export async function startFakeAuth(databaseUrl: string, jwtSecret: string) {
     if (route === 'POST /token' && url.searchParams.get('grant_type') === 'refresh_token') {
       const user = await find(refresh.get(body.refresh_token) ?? randomUUID())
       return user ? send(200, await session(user)) : send(400, { error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' })
+    }
+    // Any token works here: "<sub>|<email>". The real server checks Google's and Apple's signatures.
+    if (route === 'POST /token' && url.searchParams.get('grant_type') === 'id_token') {
+      const [sub, email] = String(body.id_token).split('|') as [string, string?]
+      const [owner] = await sql<User[]>`select * from auth.users where identities @> ${sql.json([{ provider: body.provider, identity_data: { sub } }])}`
+      const identity = { identity_id: randomUUID(), provider: body.provider, identity_data: { sub, email } }
+      if (body.link_identity) {
+        const user = claims?.sub && (await find(claims.sub))
+        if (!user) return send(403, { msg: 'invalid' })
+        if (owner) return send(422, { code: 422, error_code: 'identity_already_exists', msg: 'Identity is already linked to another user' })
+        await sql`update auth.users set is_anonymous = false, identities = identities || ${sql.json([identity])} where id = ${user.id}`
+        return send(200, await session((await find(user.id))!))
+      }
+      const id = owner?.id ?? randomUUID()
+      if (!owner) await sql`insert into auth.users (id, email, identities) values (${id}, ${email ?? null}, ${sql.json([identity])})`
+      return send(200, await session((await find(id))!))
+    }
+    const unlink = url.pathname.match(/^\/user\/identities\/(.+)$/)
+    if (unlink && req.method === 'DELETE') {
+      const user = claims?.sub && (await find(claims.sub))
+      if (!user) return send(403, { msg: 'invalid' })
+      if (user.identities.length < 2) return send(422, { code: 422, error_code: 'single_identity_not_deletable', msg: 'User must have at least 1 identity after unlinking' })
+      await sql`update auth.users set identities = ${sql.json(user.identities.filter((item) => item.identity_id !== unlink[1]))} where id = ${user.id}`
+      return send(200, {})
     }
     if (route === 'GET /user') {
       const user = claims?.sub && (await find(claims.sub))

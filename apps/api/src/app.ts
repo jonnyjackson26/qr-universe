@@ -51,6 +51,7 @@ export function createApp(services: Services, website?: Hono) {
         email: env.EMAIL_ENABLED ?? !!(env.RESEND_API_KEY && env.EMAIL_FROM),
         phone: !!env.TWILIO_VERIFY_SID,
         googleClientId: env.GOOGLE_CLIENT_IDS[0] ?? null,
+        appleClientId: env.APPLE_WEB_CLIENT_ID ?? null,
       },
     }),
   )

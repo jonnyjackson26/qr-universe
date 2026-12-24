@@ -14,6 +14,10 @@
     { "source": "/(codes|account)", "destination": "/200" },
     { "source": "/codes/:id", "destination": "/200" }
   ],
+  "redirects": [
+    { "source": "/legal", "destination": "/terms", "permanent": true },
+    { "source": "/qr/:id", "destination": "/codes", "permanent": false }
+  ],
   "headers": [
     { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "X-Frame-Options", "value": "DENY" }] }
   ]

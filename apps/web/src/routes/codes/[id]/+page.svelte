@@ -65,7 +65,7 @@
 
   const saveDetails = (event: SubmitEvent) => {
     event.preventDefault()
-    void save({ name, ...(code!.dynamic ? { data: clean(data) } : {}) }, 'Saved. Printed copies follow along.')
+    void save({ name, ...(code!.dynamic ? { data: clean(data) } : {}) }, code!.dynamic ? 'Saved. Printed copies follow along.' : 'Saved.')
   }
 
   async function download(format: 'svg' | 'png') {
@@ -156,7 +156,7 @@
         {:else}
           <p class="quiet">Wi-Fi details are inside the picture. To change them, make a new code and print it again.</p>
         {/if}
-        <label class="field"><span>Name</span><input bind:value={name} required maxlength="120" autocomplete="off" /></label>
+        <label class="field"><span>Name in your list</span><input bind:value={name} required maxlength="120" autocomplete="off" /></label>
         <button class="button" disabled={saving || !detailsChanged}>Save</button>
       </form>
 

@@ -1,6 +1,6 @@
 import { api, supabase } from './api.ts'
 
-export type Config = { appName: string; signIn: { email: boolean; phone: boolean; googleClientId: string | null } }
+export type Config = { appName: string; signIn: { email: boolean; phone: boolean; googleClientId: string | null; appleClientId: string | null } }
 
 export const session = $state({
   /** False until we've looked for a saved session. */
@@ -8,7 +8,7 @@ export const session = $state({
   signedIn: false,
   guest: false,
   label: '',
-  config: { appName: 'QR Universe', signIn: { email: false, phone: false, googleClientId: null } } as Config,
+  config: { appName: 'QR Universe', signIn: { email: false, phone: false, googleClientId: null, appleClientId: null } } as Config,
   signInOpen: false,
 })
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
   import { api, supabase, type ApiKey } from '#lib/api.ts'
+  import SignInMethods from '#lib/SignInMethods.svelte'
   import { session } from '#lib/session.svelte.ts'
   import { day } from '#lib/words.ts'
 
@@ -73,7 +74,7 @@
           {#each keys as key (key.id)}
             <li>
               <span><strong>{key.name}</strong> <span class="quiet">{key.prefix}… {key.access === 'read' ? 'can only read' : 'can make changes'}, {key.lastUsedAt ? `last used ${day(key.lastUsedAt)}` : 'never used'}</span></span>
-              <button class="link" onclick={() => remove(key)}>Delete<span class="sr"> {key.name}</span></button>
+              <button class="link" onclick={() => remove(key)}>Delete <span class="sr">{key.name}</span></button>
             </li>
           {/each}
         </ul>
@@ -84,6 +85,9 @@
         <button class="button">Create key</button>
       </form>
     </section>
+
+    <!-- The sign-in box draws Google's button too, and only one can be live. -->
+    {#if !session.signInOpen}<SignInMethods />{/if}
 
     <section class="end">
       <button class="button plain" onclick={signOut}>Sign out</button>

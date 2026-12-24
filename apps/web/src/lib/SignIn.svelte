@@ -1,6 +1,8 @@
 <script lang="ts">
   import { supabase } from './api.ts'
+  import { appleButton, googleButton } from './providers.ts'
   import { session, signInKeepingCodes } from './session.svelte.ts'
+  import { toPhone } from './words.ts'
 
   let dialog: HTMLDialogElement
   let step = $state<'address' | 'code'>('address')
@@ -22,13 +24,6 @@
       dialog.showModal()
     } else if (!session.signInOpen && dialog.open) dialog.close()
   })
-
-  /** Numbers without a country code are read as US numbers. */
-  function toPhone(text: string) {
-    const digits = text.replace(/\D/g, '')
-    if (text.trim().startsWith('+')) return `+${digits}`
-    return digits.length === 10 ? `+1${digits}` : `+${digits}`
-  }
 
   async function run(work: () => Promise<void>) {
     busy = true
@@ -66,25 +61,11 @@
     session.signInOpen = false
   })
 
-  /** Google draws its own button and hands back a token. */
-  function googleButton(node: HTMLElement) {
-    const id = methods.googleClientId
-    const draw = () => {
-      const google = (window as any).google?.accounts?.id
-      google?.initialize({
-        client_id: id,
-        callback: ({ credential }: { credential: string }) =>
-          run(async () => {
-            await signInKeepingCodes(() => supabase().auth.signInWithIdToken({ provider: 'google', token: credential }))
-            session.signInOpen = false
-          }),
-      })
-      google?.renderButton(node, { theme: 'outline', size: 'large', shape: 'square', text: 'continue_with', width: Math.min(node.clientWidth, 400) })
-    }
-    if ((window as any).google?.accounts?.id) return draw()
-    const script = Object.assign(document.createElement('script'), { src: 'https://accounts.google.com/gsi/client', async: true, onload: draw })
-    document.head.append(script)
-  }
+  const withProvider = (provider: 'google' | 'apple') => (token: string, nonce?: string) =>
+    void run(async () => {
+      await signInKeepingCodes(() => supabase().auth.signInWithIdToken({ provider, token, nonce }))
+      session.signInOpen = false
+    })
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="sign-in-title" onclose={() => (session.signInOpen = false)} onclick={(event) => event.target === dialog && dialog.close()}>
@@ -107,9 +88,12 @@
         </form>
       {/if}
       {#if session.signInOpen && methods.googleClientId}
-        <div class="google" {@attach googleButton}></div>
+        <div class="provider" {@attach googleButton(methods.googleClientId, withProvider('google'))}></div>
       {/if}
-      {#if !methods.email && !methods.phone && !methods.googleClientId}
+      {#if session.signInOpen && methods.appleClientId}
+        <div class="provider apple" data-type="continue" data-border-radius="0" {@attach appleButton(methods.appleClientId, withProvider('apple'), () => (problem = 'Apple couldn’t sign you in. Try again.'))}></div>
+      {/if}
+      {#if !methods.email && !methods.phone && !methods.googleClientId && !methods.appleClientId}
         <p>Sign-in isn’t set up on this server yet. The person who runs it can turn it on in the settings file.</p>
       {/if}
     {:else}
@@ -138,6 +122,6 @@
   header, .options { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap }
   form { display: grid; gap: 0.75rem }
   .code { font-size: 1.75rem; letter-spacing: 0.25em; font-variant-numeric: tabular-nums; min-height: 3.5rem !important }
-  .google { min-height: 2.75rem }
+  .provider { min-height: 2.75rem } .apple { height: 2.75rem; cursor: pointer }
   #sign-in-problem:empty { display: none }
 </style>

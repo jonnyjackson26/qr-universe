@@ -17,19 +17,22 @@ One server does everything: the API, scan redirects, Swagger docs and the websit
 ## Milestones
 
 - [x] **1. Prove sign-in works** with the auth server alone. CI runs the whole story on every push: guest, email code, keep codes, delete account.
-  - [ ] Repeat on Supabase cloud
-  - [ ] Try texts, Google and Apple with real accounts
+  - [x] Repeat on Supabase cloud: guests, texts and Google work
+  - [ ] Try emailed codes and Apple with real accounts
 - [x] **2. API:** codes, redirects, pictures, stats, keys, limits, cleanup, Swagger
   - [ ] Scan locations when self-hosting (needs a local IP database; Vercel and Cloudflare already send them)
 - [x] **3. Website:** create, style, download, dashboard, sign up
-  - [ ] Put the hosted copy online at a beta address (`pnpm cloud`)
-  - [ ] Apple sign-in on the website (needs a Services ID)
+  - [x] Put the hosted copy online at beta.qr-universe.com (`pnpm cloud`)
+  - [x] Add and remove ways to sign in, on the Account page
+  - [ ] Apple sign-in on the website (built, but hidden until `APPLE_WEB_CLIENT_ID` is set; needs a Services ID)
 - [ ] **4. Self-host release:** a published Docker image, and someone else following the README
 - [ ] **5. Launch:** import old codes, test on a beta address, switch qr-universe.com over
 - [ ] **6. Mobile:** create, style, share, stats, and an alert on the first scan
 
 ## Decisions
 
+- **One account, several ways in.** The same rules as RNTemplate: a method that belongs to another account is refused, never merged, and the last one can't be removed.
+- **beta.qr-universe.com stays connected for good,** because codes made there have it printed inside.
 - **Guests** get an account only when they make their first code. Codes pause after 5 days and are deleted at 30. Signing up brings paused ones back.
 - **Signing up** uses the normal sign-in, then `POST /v1/me/claim-guest` moves the guest's codes over. It works the same for new and existing accounts and for every sign-in method.
 - **Links** look like `qr-universe.com/r/abc2345`. That is short enough for a 29 x 29 code. Old `/api/scan/...` links keep working.
