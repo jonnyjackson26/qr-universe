@@ -26,11 +26,12 @@ One server does everything: the API, scan redirects, Swagger docs and the websit
   - [x] Add and remove ways to sign in, on the Account page
   - [ ] Apple sign-in on the website (built, but hidden until `APPLE_WEB_CLIENT_ID` is set; needs a Services ID)
 - [ ] **4. Self-host release:** a published Docker image, and someone else following the README
-- [ ] **5. Launch:** import old codes, test on a beta address, switch qr-universe.com over
+- [ ] **5. Launch:** switch qr-universe.com over, then archive the old site
 - [ ] **6. Mobile:** create, style, share, stats, and an alert on the first scan
 
 ## Decisions
 
+- **Codes from the old site were not moved.** They stop working when qr-universe.com switches.
 - **One account, several ways in.** The same rules as RNTemplate: a method that belongs to another account is refused, never merged, and the last one can't be removed.
 - **beta.qr-universe.com stays connected for good,** because codes made there have it printed inside.
 - **Guests** get an account only when they make their first code. Codes pause after 5 days and are deleted at 30. Signing up brings paused ones back.

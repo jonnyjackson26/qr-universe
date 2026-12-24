@@ -22,7 +22,7 @@ const { values: flags } = parseArgs({
   options: {
     app: { type: 'string' },
     check: { type: 'boolean', default: false },
-    url: { type: 'string', default: 'https://beta.qr-universe.com' },
+    url: { type: 'string', default: 'https://qr-universe.com' },
     project: { type: 'string', default: 'khgefbojenaakiaeatao' },
   },
 })
