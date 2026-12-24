@@ -158,8 +158,11 @@ const settings: Record<string, string> = {
   AUTH_SECRET_KEY: key('secret'),
   CRON_SECRET: randomBytes(32).toString('hex'),
 }
+// Vercel refuses to keep a name starting with PUBLIC_ secret. These three aren't secrets anyway.
+const readable = new Set(['PUBLIC_URL', 'APP_NAME', 'AUTH_URL'])
 for (const [setting, value] of Object.entries(settings)) {
-  if (!run(['vercel@latest', 'env', 'add', setting, '--environment', 'production', '--sensitive', '--force', '--yes'], { input: value })) stop(`Vercel didn't save ${setting}. Run this again.`)
+  const type = readable.has(setting) ? 'config' : 'secret'
+  if (!run(['vercel@latest', 'env', 'add', setting, '--environment', 'production', '--type', type, '--force', '--yes'], { input: value })) stop(`Vercel didn't save ${setting}. Run this again.`)
 }
 
 // 4. The database password just changed, so the site needs a new deployment. It also updates the tables.
