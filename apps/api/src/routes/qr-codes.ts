@@ -11,7 +11,7 @@ import { errors, json, router, security, signedIn } from './shared.ts'
 
 export const GUEST_DAYS = 5
 
-const color = z.string().regex(/^#[0-9a-f]{6}$/i, 'Use a color like #1e3a8a').transform((value) => value.toLowerCase())
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a color like #1e3a8a').transform((value) => value.toLowerCase())
 
 const LOGO_BYTES = 150_000
 const logo = z

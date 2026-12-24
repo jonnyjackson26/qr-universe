@@ -27,7 +27,7 @@ const schema = z.object({
   GEO_HEADERS: z.enum(['none', 'vercel', 'cloudflare']).default('none'),
 
   APP_NAME: z.string().default('QR Universe'),
-  BRAND_COLOR: z.string().regex(/^#[0-9a-f]{6}$/i).default('#111111'),
+  BRAND_COLOR: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#111111'),
 
   RESEND_API_KEY: optional,
   /** An address on the domain you verified with Resend. */
