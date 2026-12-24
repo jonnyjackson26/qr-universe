@@ -124,7 +124,8 @@ const shared = {
   TWILIO_KEY_SECRET: twilio.API_KEY_CLIENT_SECRET!,
   TWILIO_VERIFY_SID: await verifyService(name),
   GOOGLE_CLIENT_IDS: `${app.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID},${app.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID}`,
-  APPLE_CLIENT_IDS: `${bundleId},${bundleId}.dev`,
+  // The app, its development build, and the website's Services ID.
+  APPLE_CLIENT_IDS: `${bundleId},${bundleId}.dev,${bundleId}.web`,
 }
 console.log('\nTwilio is ready')
 
@@ -151,6 +152,7 @@ const key = (type: string) => keys.find((item) => item.type === type)?.api_key ?
 const settings: Record<string, string> = {
   ...shared,
   APP_NAME: name,
+  APPLE_WEB_CLIENT_ID: `${bundleId}.web`,
   DATABASE_URL: database(6543), // shares connections between many short-lived functions
   DIRECT_DATABASE_URL: database(5432), // migrations need one steady connection
   AUTH_URL: `https://${flags.project}.supabase.co/auth/v1`,
@@ -158,8 +160,8 @@ const settings: Record<string, string> = {
   AUTH_SECRET_KEY: key('secret'),
   CRON_SECRET: randomBytes(32).toString('hex'),
 }
-// Vercel refuses to keep a name starting with PUBLIC_ secret. These three aren't secrets anyway.
-const readable = new Set(['PUBLIC_URL', 'APP_NAME', 'AUTH_URL'])
+// Vercel refuses to keep a name starting with PUBLIC_ secret. These aren't secrets anyway.
+const readable = new Set(['PUBLIC_URL', 'APP_NAME', 'AUTH_URL', 'APPLE_WEB_CLIENT_ID'])
 for (const [setting, value] of Object.entries(settings)) {
   const type = readable.has(setting) ? 'config' : 'secret'
   if (!run(['vercel@latest', 'env', 'add', setting, '--environment', 'production', '--type', type, '--force', '--yes'], { input: value })) stop(`Vercel didn't save ${setting}. Run this again.`)

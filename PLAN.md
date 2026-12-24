@@ -24,9 +24,11 @@ One server does everything: the API, scan redirects, Swagger docs and the websit
 - [x] **3. Website:** create, style, download, dashboard, sign up
   - [x] Put the hosted copy online at beta.qr-universe.com (`pnpm cloud`)
   - [x] Add and remove ways to sign in, on the Account page
-  - [ ] Apple sign-in on the website (built, but hidden until `APPLE_WEB_CLIENT_ID` is set; needs a Services ID)
+  - [x] Apple sign-in on the website (Services ID `com.jrsjackson26.qruniverse.web`, for qr-universe.com only)
 - [ ] **4. Self-host release:** a published Docker image, and someone else following the README
-- [ ] **5. Launch:** switch qr-universe.com over, then archive the old site
+- [ ] **5. Launch**
+  - [x] Switch qr-universe.com over
+  - [ ] Archive the old site
 - [ ] **6. Mobile:** create, style, share, stats, and an alert on the first scan
 
 ## Decisions
