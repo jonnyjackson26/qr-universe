@@ -1,9 +1,9 @@
 <svelte:head><title>Privacy</title></svelte:head>
 <main class="page">
   <h1>Privacy</h1>
-  <p>Last changed December 23, 2026</p>
+  <p>Last changed December 24, 2026</p>
   <h2>When you make codes</h2>
-  <p>We keep your codes, their settings, and the email address or phone number you sign in with. If you sign in with Google, we also get the name and picture on your Google account. Wi-Fi codes include the password you typed.</p>
+  <p>We keep your codes, their settings, and the email address or phone number you sign in with. If you sign in with Google, we also get the name and picture on your Google account. If you sign in with Apple, we get your email address, or the private one Apple makes if you hide yours. Wi-Fi codes include the password you typed.</p>
   <h2>When someone scans a code</h2>
   <p>We record the time, the rough location (country, region and city) and the kind of device and browser. We don’t record the visitor’s IP address, exact location or name. The person who made the code sees these numbers.</p>
   <h2>Who helps us run this</h2>
