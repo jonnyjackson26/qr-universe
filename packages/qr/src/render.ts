@@ -100,7 +100,7 @@ export function styleWarnings(style: Partial<QrStyle>): string[] {
   const { foreground, background } = { ...DEFAULT_STYLE, ...style }
   if (background === 'transparent') return ['Place this on a plain, light background or it may not scan.']
   const [dark, light] = [luminance(foreground), luminance(background)]
-  if (dark > light) return ['The code is lighter than its background. Many phones cannot scan that.']
+  if (dark > light) return ['The QR code is lighter than its background. Many phones cannot scan that.']
   if ((light + 0.05) / (dark + 0.05) < 4) return ['The colors are too similar to scan reliably.']
   return []
 }
