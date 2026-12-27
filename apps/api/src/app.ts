@@ -12,7 +12,9 @@ import { cleanUp } from './cleanup.ts'
 import { ApiError, type AppEnv, type Services } from './context.ts'
 import { sameSecret } from './lib/crypto.ts'
 import { apiKeyRoutes, meRoutes } from './routes/account.ts'
+import { appLinkRoutes } from './routes/app-links.ts'
 import { qrCodeRoutes } from './routes/qr-codes.ts'
+import { inviteRoutes, peopleRoutes } from './routes/sharing.ts'
 import { scanRoutes } from './routes/scan.ts'
 
 export function createApp(services: Services, website?: Hono) {
@@ -57,11 +59,14 @@ export function createApp(services: Services, website?: Hono) {
   )
 
   app.route('/v1/qr-codes', qrCodeRoutes(services))
+  app.route('/v1/qr-codes', peopleRoutes(services))
+  app.route('/v1/invites', inviteRoutes(services))
   app.route('/v1/api-keys', apiKeyRoutes(services))
   app.route('/v1/me', meRoutes(services))
   app.route('/auth/v1', authProxy(services))
   app.route('/functions/v1', accountFunctions(services))
   app.route('/', scanRoutes(services))
+  app.route('/', appLinkRoutes(env))
 
   // The auth server reads its email template from here. Nothing in it is private.
   app.get('/internal/code-email.html', (c) => c.html(codeEmail(env).html))
@@ -84,7 +89,7 @@ export function createApp(services: Services, website?: Hono) {
     info: {
       title: `${env.APP_NAME} API`,
       version: '1.0.0',
-      description: 'Create QR codes, change where they go after printing, and count scans. Create an API key in your account, then send it as `Authorization: Bearer qru_...`.',
+      description: 'Create QR codes, change where they go after printing, count scans, and share them with other people. Create an API key in your account, then send it as `Authorization: Bearer qru_...`.',
     },
     servers: [{ url: env.PUBLIC_URL }],
   })

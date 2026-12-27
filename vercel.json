@@ -11,14 +11,16 @@
   "rewrites": [
     { "source": "/(v1|auth/v1|functions/v1|r|internal|api/scan)/:path*", "destination": "/api" },
     { "source": "/(docs|openapi.json|config.json|health)", "destination": "/api" },
+    { "source": "/.well-known/(apple-app-site-association|assetlinks.json)", "destination": "/api" },
     { "source": "/(codes|account)", "destination": "/200" },
-    { "source": "/codes/:id", "destination": "/200" }
+    { "source": "/(codes|join)/:id", "destination": "/200" }
   ],
   "redirects": [
     { "source": "/legal", "destination": "/terms", "permanent": true },
     { "source": "/qr/:id", "destination": "/codes", "permanent": false }
   ],
   "headers": [
-    { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "X-Frame-Options", "value": "DENY" }] }
+    { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "X-Frame-Options", "value": "DENY" }] },
+    { "source": "/join/(.*)", "headers": [{ "key": "Referrer-Policy", "value": "no-referrer" }, { "key": "X-Robots-Tag", "value": "noindex" }] }
   ]
 }

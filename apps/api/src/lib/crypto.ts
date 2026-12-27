@@ -8,6 +8,8 @@ export const newShortCode = () => Array.from({ length: 7 }, () => ALPHABET[rando
 
 export const newApiKey = () => `qru_${randomBytes(24).toString('base64url')}`
 
+export const newInviteToken = () => randomBytes(18).toString('base64url')
+
 export const sixDigits = () => String(randomInt(1_000_000)).padStart(6, '0')
 
 /** Lets us count requests per address without storing the address. */

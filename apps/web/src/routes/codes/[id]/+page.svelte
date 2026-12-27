@@ -5,6 +5,7 @@
   import { api, type QrCode, type QrType, type Stats } from '#lib/api.ts'
   import Brackets from '#lib/Brackets.svelte'
   import Fields from '#lib/Fields.svelte'
+  import People from '#lib/People.svelte'
   import { session } from '#lib/session.svelte.ts'
   import { carryOver, count, day, destination, kindName, switchable } from '#lib/words.ts'
 
@@ -21,6 +22,7 @@
   const clean = (value: Record<string, any>) => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== '' && v !== undefined))
 
   const id = $derived(page.params.id)
+  const canEdit = $derived(!!code && code.role !== 'viewer')
   const svg = $derived(code && style ? renderSvg(code.content, style, 512) : '')
   const warnings = $derived(style ? styleWarnings(style) : [])
   const detailsChanged = $derived(!!code && (name.trim() !== code.name || type !== code.type || JSON.stringify(clean(data)) !== JSON.stringify(code.data)))
@@ -116,7 +118,7 @@
   }
 
   async function remove() {
-    if (!confirm('Delete this code? Printed copies will stop working, and you can’t undo it.')) return
+    if (!confirm(`Delete this code? Printed copies will stop working${code!.people ? ', and the people you share it with lose it too' : ''}. You can’t undo it.`)) return
     try {
       await api('DELETE', `/qr-codes/${id}`)
       await goto('/codes')
@@ -156,6 +158,11 @@
     <div class="controls">
       <p class="status" aria-live="polite">{#if problem}<span class="wrong">{problem}</span>{:else}{said}{/if}</p>
 
+      {#if code.role !== 'owner'}
+        <div><h1>{code.name}</h1><p class="quiet">Shared by {code.ownerName ?? 'someone'}. {canEdit ? 'Your changes show for everyone.' : 'You can look and download, but not change it.'}</p></div>
+      {/if}
+
+      {#if canEdit}
       <form onsubmit={saveDetails}>
         {#if code.dynamic}
           <label class="field"><span>Type</span>
@@ -196,6 +203,7 @@
           <button type="button" class="button" disabled={saving || !styleChanged} onclick={() => save({ style }, 'Style saved.')}>Save style</button>
         </div>
       </fieldset>
+      {/if}
 
       {#if stats}
         <section class="scans">
@@ -218,7 +226,9 @@
         </section>
       {/if}
 
-      <button class="link delete" onclick={remove}>Delete this code</button>
+      {#key code.id}<People {code} />{/key}
+
+      {#if code.role === 'owner'}<button class="link delete" onclick={remove}>Delete this code</button>{/if}
     </div>
   {:else if problem}
     <div><h1>Can’t open this code</h1><p>{problem}</p><p><a href="/codes">See your codes</a></p></div>

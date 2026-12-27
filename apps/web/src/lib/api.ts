@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { QrStyle } from '@qr-universe/qr'
 
 export type QrType = 'url' | 'app_store' | 'contact' | 'wifi'
+export type Role = 'viewer' | 'editor' | 'admin' | 'owner'
 export type QrCode = {
   id: string
   name: string
@@ -14,9 +15,16 @@ export type QrCode = {
   status: 'active' | 'expired'
   expiresAt: string | null
   scanCount: number
+  role: Role
+  ownerName: string | null
+  people: number
   warnings: string[]
   createdAt: string
 }
+export type Me = { id: string; guest: boolean; name: string | null; qrCodes: number; shared: number }
+export type Person = { id: string; name: string | null; role: Role; you: boolean }
+export type Invite = { id: string; url: string; role: 'viewer' | 'editor'; maxUses: number | null; uses: number; expiresAt: string | null }
+export type InvitePreview = { qrCode: { id: string; name: string }; role: 'viewer' | 'editor'; invitedBy: string | null; yourRole: Role | null }
 export type Breakdown = { name: string | null; scans: number }[]
 export type Stats = {
   total: number

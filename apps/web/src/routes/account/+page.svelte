@@ -1,10 +1,12 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
-  import { api, supabase, type ApiKey } from '#lib/api.ts'
+  import { api, supabase, type ApiKey, type Me } from '#lib/api.ts'
+  import NameForm from '#lib/NameForm.svelte'
   import SignInMethods from '#lib/SignInMethods.svelte'
   import { session } from '#lib/session.svelte.ts'
   import { day } from '#lib/words.ts'
 
+  let me = $state<Me | null>(null)
   let keys = $state<ApiKey[]>([])
   let name = $state('')
   let access = $state<'read' | 'write'>('write')
@@ -16,7 +18,11 @@
     problem = ''
     try { await work() } catch (error) { problem = (error as Error).message }
   }
-  const load = () => run(async () => { keys = (await api<{ items: ApiKey[] }>('GET', '/api-keys')).items })
+  const load = () => run(async () => {
+    const [found, list] = await Promise.all([api<Me>('GET', '/me'), api<{ items: ApiKey[] }>('GET', '/api-keys')])
+    me = found
+    keys = list.items
+  })
 
   $effect(() => {
     if (session.ready && session.signedIn && !session.signInOpen) void load()
@@ -39,8 +45,11 @@
     await goto('/')
   })
   const deleteAccount = () => {
-    if (!confirm('Delete your account? All your codes stop working, including printed ones. You can’t undo this.')) return
     void run(async () => {
+      // Asked now, because other people may have joined since the page opened.
+      const { shared } = await api<Me>('GET', '/me')
+      const others = shared ? ` You share ${shared === 1 ? 'one of them' : `${shared} of them`} with other people, who lose ${shared === 1 ? 'it' : 'them'} too.` : ''
+      if (!confirm(`Delete your account? All your codes stop working, including printed ones.${others} You can’t undo this.`)) return
       const { error } = await supabase().functions.invoke('delete-account', { body: {} })
       if (error) {
         const reply = await (error as any).context?.json?.().catch(() => null)
@@ -58,6 +67,14 @@
   {#if session.signedIn}
     <div><h1>Account</h1><p class="quiet">{session.label}</p></div>
     {#if problem}<p class="wrong" role="alert">{problem}</p>{/if}
+
+    {#if me}
+      <section>
+        <h2>Your name</h2>
+        <p>People see it when you share a QR code or join one.</p>
+        <NameForm {me} onsaved={(next) => { me = next }} />
+      </section>
+    {/if}
 
     <section>
       <h2>API keys</h2>

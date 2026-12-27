@@ -51,14 +51,24 @@ const app = flags.app ? readKeys(join(resolve(flags.app), '.env.local')) : {}
 const appConfig = flags.app && existsSync(join(resolve(flags.app), 'app.config.ts')) ? readFileSync(join(resolve(flags.app), 'app.config.ts'), 'utf8') : ''
 const bundleId = appConfig.match(/const getUniqueIdentifier = [\s\S]*?\n\};/)?.[0].split('\n').find((line) => /return "/.test(line) && !/IS_DEV/.test(line))?.match(/"([^"]+)"/)?.[1]
 
+// Which apps may open invite links. None of this is secret: it ends up in public files on the website.
+const workflow = flags.app ? join(resolve(flags.app), '.github', 'workflows', 'ios-production.yml') : ''
+const teamId = existsSync(workflow) ? readFileSync(workflow, 'utf8').match(/APPLE_TEAM_ID: (\w+)/)?.[1] : undefined
+/** The key every development build is signed with (android-debug.keystore in the secrets folder). */
+const ANDROID_DEV_KEY = '21:81:9E:FA:D0:25:A9:1D:30:B2:28:E0:88:58:99:4E:9A:23:54:C3:C6:D1:3D:38:8B:E1:46:E7:6E:A3:F2:B2'
+/** Google signs the store's copy with its own key: Play Console, Test and release, App integrity, App signing. */
+const androidStoreKey = secret(join('apps', 'qruniverse', 'play_signing.txt')).SHA256
+
 const needed: [label: string, value: unknown, fix: string][] = [
   ['Resend key and domain', resend.RESEND_API_KEY && resend.RESEND_DOMAIN, 'Fill in resend.txt.'],
   ['Twilio API key', twilio.API_KEY_SID && twilio.API_KEY_CLIENT_SECRET, 'Fill in twilio.txt.'],
   ['Google client IDs', app.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID && app.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID, "Run the mobile app's setup first (the google step), then pass its folder with --app."],
+  ['Apple team ID', teamId, "Pass the mobile app's folder with --app."],
   ['Bundle ID', bundleId && !bundleId.includes('rntemplate') && bundleId, "Run the mobile app's setup first (the localize step), then pass its folder with --app."],
 ]
 console.log(`Secrets: ${secretsDir}`)
 for (const [label, value] of needed) console.log(`  ${value ? 'found  ' : 'MISSING'} ${label}`)
+if (!androidStoreKey) console.log('  later   Android store key. Until apps/qruniverse/play_signing.txt has SHA256=…, invite links open the website on Android phones with the store app.')
 const missing = needed.filter(([, value]) => !value)
 if (missing.length) stop(missing.map(([label, , fix]) => `${label}: ${fix}`).join('\n'))
 if (flags.check) process.exit(0)
@@ -153,6 +163,8 @@ const settings: Record<string, string> = {
   ...shared,
   APP_NAME: name,
   APPLE_WEB_CLIENT_ID: `${bundleId}.web`,
+  APP_LINKS_IOS: `${teamId}.${bundleId},${teamId}.${bundleId}.dev`,
+  APP_LINKS_ANDROID: [`${bundleId}.dev=${ANDROID_DEV_KEY}`, ...(androidStoreKey ? [`${bundleId}=${androidStoreKey}`] : [])].join(','),
   DATABASE_URL: database(6543), // shares connections between many short-lived functions
   DIRECT_DATABASE_URL: database(5432), // migrations need one steady connection
   AUTH_URL: `https://${flags.project}.supabase.co/auth/v1`,
@@ -161,7 +173,7 @@ const settings: Record<string, string> = {
   CRON_SECRET: randomBytes(32).toString('hex'),
 }
 // Vercel refuses to keep a name starting with PUBLIC_ secret. These aren't secrets anyway.
-const readable = new Set(['PUBLIC_URL', 'APP_NAME', 'AUTH_URL', 'APPLE_WEB_CLIENT_ID'])
+const readable = new Set(['PUBLIC_URL', 'APP_NAME', 'AUTH_URL', 'APPLE_WEB_CLIENT_ID', 'APP_LINKS_IOS', 'APP_LINKS_ANDROID'])
 for (const [setting, value] of Object.entries(settings)) {
   const type = readable.has(setting) ? 'config' : 'secret'
   if (!run(['vercel@latest', 'env', 'add', setting, '--environment', 'production', '--type', type, '--force', '--yes'], { input: value })) stop(`Vercel didn't save ${setting}. Run this again.`)

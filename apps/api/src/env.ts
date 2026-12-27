@@ -56,6 +56,11 @@ const schema = z.object({
       return z.NEVER
     }
   }),
+
+  /** Apps that open invite links instead of the website. iOS: "<team id>.<bundle id>", separated by commas. */
+  APP_LINKS_IOS: list,
+  /** Android: "<package>=<SHA-256 of its signing certificate>", separated by commas. A package can be listed twice. */
+  APP_LINKS_ANDROID: list,
 }).refine((env) => env.AUTH_JWT_SECRET || (env.AUTH_PUBLISHABLE_KEY && env.AUTH_SECRET_KEY), {
   message: 'Set AUTH_JWT_SECRET (self-hosted) or AUTH_PUBLISHABLE_KEY and AUTH_SECRET_KEY (Supabase cloud)',
 })

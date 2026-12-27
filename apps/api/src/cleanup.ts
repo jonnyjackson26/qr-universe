@@ -1,6 +1,7 @@
-import { inArray, lt } from 'drizzle-orm'
+import { inArray, lt, not } from 'drizzle-orm'
 import type { Services } from './context.ts'
-import { linkCodes, qrCodes, rateLimits } from './db/schema.ts'
+import { invites, linkCodes, qrCodes, rateLimits } from './db/schema.ts'
+import { isLive } from './lib/access.ts'
 import { DAY } from './lib/rate-limit.ts'
 
 /** Guest codes pause after 5 days. This many days later they're gone for good. */
@@ -11,6 +12,7 @@ export async function cleanUp({ db, auth }: Services) {
   const before = (seconds: number) => new Date(Date.now() - seconds * 1000)
   const deleted = await db.delete(qrCodes).where(lt(qrCodes.expiresAt, before(DAYS_PAUSED * DAY))).returning({ ownerId: qrCodes.ownerId })
   await db.delete(linkCodes).where(lt(linkCodes.createdAt, before(DAY)))
+  await db.delete(invites).where(not(isLive()))
   await db.delete(rateLimits).where(lt(rateLimits.windowStart, Math.floor(Date.now() / 1000) - 2 * DAY))
 
   // Guests exist only for their codes. Remove the ones with none left.

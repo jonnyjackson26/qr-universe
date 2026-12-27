@@ -10,7 +10,7 @@ import { join, relative } from 'node:path'
 export function website(folder: string) {
   const shell = readFileSync(join(folder, '200.html'), 'utf8')
   const root = relative(process.cwd(), folder) || '.'
-  const inApp = /^\/(codes(\/[^/.]+)?|account)\/?$/
+  const inApp = /^\/(codes(\/[^/.]+)?|account|join\/[^/.]+)\/?$/
   return new Hono()
     .use('/_app/immutable/*', async (c, next) => {
       await next()

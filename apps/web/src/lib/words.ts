@@ -14,6 +14,8 @@ export function destination({ type, data }: Pick<QrCode, 'type' | 'data'>): stri
   return short(data.appStoreUrl ?? data.playStoreUrl ?? data.fallbackUrl)
 }
 
+export const roleName = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin', owner: 'Owner' } as const
+
 export const kindName = { url: 'Link', app_store: 'App', contact: 'Contact', wifi: 'Wi-Fi' } as const
 
 /** The kinds that can change into one another. Wi-Fi can't: its details are inside the picture. */

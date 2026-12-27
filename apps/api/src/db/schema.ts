@@ -35,6 +35,49 @@ export const qrCodes = app.table(
   ],
 )
 
+/** People a QR code is shared with. Its owner isn't in here: see `ownerId`. */
+export const qrCodePeople = app.table(
+  'qr_code_people',
+  {
+    qrCodeId: uuid('qr_code_id').notNull().references(() => qrCodes.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull(),
+    role: text().$type<'viewer' | 'editor' | 'admin'>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.qrCodeId, t.userId] }),
+    index('qr_code_people_user_idx').on(t.userId),
+    check('qr_code_people_role', sql`${t.role} in ('viewer', 'editor', 'admin')`),
+  ],
+)
+
+/** Links that let people in. The token is kept as is, so a link can be copied again later. */
+export const invites = app.table(
+  'invites',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    qrCodeId: uuid('qr_code_id').notNull().references(() => qrCodes.id, { onDelete: 'cascade' }),
+    token: text().notNull().unique(),
+    role: text().$type<'viewer' | 'editor'>().notNull(),
+    /** Null for any number of people. */
+    maxUses: integer('max_uses'),
+    uses: integer().notNull().default(0),
+    /** Null for never. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    /** Null once they delete their account. */
+    createdBy: uuid('created_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('invites_code_idx').on(t.qrCodeId), check('invites_role', sql`${t.role} in ('viewer', 'editor')`)],
+)
+
+/** The name people see when they share a QR code with you. Asked for the first time you share or join. */
+export const profiles = app.table('profiles', {
+  userId: uuid('user_id').primaryKey(),
+  name: text().notNull(),
+  createdAt: createdAt(),
+})
+
 /** No IP addresses or coordinates, on purpose. */
 export const scans = app.table(
   'scans',

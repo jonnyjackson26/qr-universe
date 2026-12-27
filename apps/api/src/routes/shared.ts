@@ -14,7 +14,8 @@ export const errors = {
   400: describe('Something in the request is not valid'),
   401: describe('Missing or invalid sign-in or API key'),
   403: describe('Not allowed with this sign-in or API key'),
-  404: describe('Not found, or it belongs to someone else'),
+  404: describe('Not found, or not shared with you'),
+  410: describe('This link was turned off, ran out or expired'),
   429: describe('Too many requests'),
 }
 
@@ -37,7 +38,7 @@ export const router = () =>
     },
   })
 
-async function identify({ db, auth }: Services, header: string | undefined): Promise<Actor | null> {
+export async function identify({ db, auth }: Services, header: string | undefined): Promise<Actor | null> {
   const token = header?.match(/^Bearer\s+(\S+)$/i)?.[1]
   if (!token) return null
   if (!token.startsWith('qru_')) {

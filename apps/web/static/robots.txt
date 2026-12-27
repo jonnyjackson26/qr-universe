@@ -2,3 +2,4 @@ User-agent: *
 Disallow: /codes
 Disallow: /account
 Disallow: /r/
+Disallow: /join/

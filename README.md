@@ -8,6 +8,7 @@ Free, open source QR codes you can edit after printing. Make one without signing
 - **Four kinds:** links, app stores (sends iPhone and Android to the right one), contact cards and Wi-Fi.
 - **Your style:** colors, dot and corner shapes, and a logo. SVG or PNG. Warns you if it may not scan.
 - **Private stats:** country, city, device and browser. Never IP addresses.
+- **Shared with your team:** send a link, and let people view, edit or manage a code with you.
 - **No account needed to start.** Guest codes work for 5 days. Sign up any time to keep them.
 
 ## Host it yourself

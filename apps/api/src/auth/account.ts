@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import type { Services } from '../context.ts'
-import { apiKeys, linkCodes, qrCodes } from '../db/schema.ts'
+import { apiKeys, invites, linkCodes, profiles, qrCodePeople, qrCodes } from '../db/schema.ts'
 import { sha256, sixDigits } from '../lib/crypto.ts'
 import { DAY, HOUR } from '../lib/rate-limit.ts'
 import type { AuthUser } from './client.ts'
@@ -23,7 +23,10 @@ export const keepCodes = (db: Services['db'], userId: string) =>
 /** Everything we hold about someone, then the sign-in itself. */
 export async function eraseUser({ db, auth }: Services, userId: string) {
   await db.transaction(async (tx) => {
-    await tx.delete(qrCodes).where(eq(qrCodes.ownerId, userId)) // scans go with them
+    await tx.delete(qrCodes).where(eq(qrCodes.ownerId, userId)) // scans, people and invites go with them
+    await tx.delete(qrCodePeople).where(eq(qrCodePeople.userId, userId))
+    await tx.update(invites).set({ createdBy: null }).where(eq(invites.createdBy, userId))
+    await tx.delete(profiles).where(eq(profiles.userId, userId))
     await tx.delete(apiKeys).where(eq(apiKeys.userId, userId))
     await tx.delete(linkCodes).where(eq(linkCodes.userId, userId))
   })

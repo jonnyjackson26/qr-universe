@@ -47,7 +47,7 @@
         <li>
           <a href="/codes/{code.id}">
             <span class="mini" aria-hidden="true">{@html renderSvg(code.content, { ...code.style, logo: null }, 64)}</span>
-            <span class="what"><strong>{code.name}</strong><span class="quiet">{destination(code)}</span></span>
+            <span class="what"><strong>{code.name}</strong><span class="quiet">{destination(code)}</span>{#if code.role !== 'owner'}<span class="quiet">Shared by {code.ownerName ?? 'someone'}</span>{/if}</span>
             <span class="number">
               {#if code.status === 'expired'}Paused
               {:else if !code.dynamic}<span class="quiet">Not counted</span>

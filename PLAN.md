@@ -43,7 +43,11 @@ One server does everything: the API, scan redirects, Swagger docs and the websit
 - **Links, apps and contacts can change into one another.** Their picture only holds our link, so printed codes follow and keep their scans. Wi-Fi codes can't change to or from another type. The type and its data are always saved together.
 - **Scans** store country, region, city, device, system and browser. Never the IP address. Bots and link previews don't count.
 - **The auth server is never public.** Our server passes on only the calls sign-in needs, and never reveals whether an address has an account.
-- **API keys** can manage codes. They can't touch the account or other keys.
+- **Sharing** is per QR code, by invite link. Viewers look, editors change it, admins also manage people and links (other admins too), and only the owner deletes it. Owners can't leave or hand it over, so deleting their account takes shared codes along.
+- **Invite links** make viewers or editors, never admins. They last 7 days for any number of people unless you say otherwise. Opening one never lowers a role, and joining takes a tap. At most 100 people and 20 working links per code.
+- **People see a name** you choose once, never your email address or phone number. Guests have to sign up to share or join.
+- **Two people editing:** the last save wins.
+- **API keys** can manage codes, people and invite links, as far as their person's role goes. Read-only keys can't see invite links, because a link lets people in. No key can touch the account's sign-in or other keys.
 - **Hosting:** Vercel for the website and API, a new Supabase cloud project for data and sign-in. Vercel's free plan is for non-commercial use, so upgrade or move before charging for anything.
 - **Settings live in this repo.** `supabase/config.jsonc` and `vercel.json` hold them, and `pnpm cloud` applies them.
 - **Everything is free** for now.

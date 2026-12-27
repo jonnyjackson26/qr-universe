@@ -237,8 +237,9 @@ it('cleans up guest codes 25 days after they pause, and their guests', async () 
 it('documents every endpoint', async () => {
   const spec = (await (await fetch(`${t.base}/openapi.json`)).json()) as any
   expect(Object.keys(spec.paths).sort()).toEqual([
-    '/v1/api-keys', '/v1/api-keys/{id}', '/v1/me', '/v1/me/claim-guest',
-    '/v1/qr-codes', '/v1/qr-codes/{id}', '/v1/qr-codes/{id}/image', '/v1/qr-codes/{id}/stats',
+    '/v1/api-keys', '/v1/api-keys/{id}', '/v1/invites/{token}', '/v1/invites/{token}/accept', '/v1/me', '/v1/me/claim-guest',
+    '/v1/qr-codes', '/v1/qr-codes/{id}', '/v1/qr-codes/{id}/image', '/v1/qr-codes/{id}/invites', '/v1/qr-codes/{id}/invites/{inviteId}',
+    '/v1/qr-codes/{id}/people', '/v1/qr-codes/{id}/people/{personId}', '/v1/qr-codes/{id}/stats',
   ])
   expect((await fetch(`${t.base}/docs`)).headers.get('content-type')).toContain('text/html')
 })

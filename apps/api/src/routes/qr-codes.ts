@@ -1,8 +1,9 @@
 import { createRoute, z } from '@hono/zod-openapi'
 import { DEFAULT_STYLE, renderSvg, styleWarnings, type QrStyle } from '@qr-universe/qr'
-import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { ApiError, clientIp, type Services } from '../context.ts'
 import { blockedHosts, qrCodes } from '../db/schema.ts'
+import { canSee, findCode, type Found, Role, selectCodes } from '../lib/access.ts'
 import { maskIp, newShortCode } from '../lib/crypto.ts'
 import { renderPng } from '../lib/png.ts'
 import { contentFor, dataSchemas, isDynamic, linksIn, type QrData, type QrType } from '../lib/qr-types.ts'
@@ -73,6 +74,9 @@ const QrCode = z
     status: z.enum(['active', 'expired']),
     expiresAt: z.iso.datetime().nullable().openapi({ description: 'Only set for guests. Signing up removes it.' }),
     scanCount: z.number().int(),
+    role: Role.openapi({ description: 'What you may do. Viewers look, editors change it, admins also manage people, and only the owner can delete it.' }),
+    ownerName: z.string().nullable().openapi({ description: 'Null until the owner picks a name, which happens when they first share' }),
+    people: z.number().int().openapi({ description: 'How many people it is shared with, not counting the owner' }),
     warnings: z.array(z.string()).openapi({ description: 'Reasons this style might not scan' }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
@@ -103,13 +107,11 @@ const isTimeZone = (value: string) => {
   }
 }
 
-type Row = typeof qrCodes.$inferSelect
-
 export function qrCodeRoutes(services: Services) {
   const { db, env } = services
   const scanUrl = (shortCode: string) => `${env.PUBLIC_URL}/r/${shortCode}`
 
-  const present = (row: Row, scanCount: number): z.input<typeof QrCode> => {
+  const present = ({ row, scanCount, role, ownerName, people }: Found): z.input<typeof QrCode> => {
     const dynamic = isDynamic(row.type)
     return {
       id: row.id,
@@ -123,22 +125,13 @@ export function qrCodeRoutes(services: Services) {
       status: row.expiresAt && row.expiresAt.getTime() <= Date.now() ? 'expired' : 'active',
       expiresAt: row.expiresAt?.toISOString() ?? null,
       scanCount,
+      role,
+      ownerName,
+      people,
       warnings: styleWarnings(row.style),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     }
-  }
-
-  const select = () =>
-    db.select({
-      row: qrCodes,
-      scanCount: sql<number>`(select count(*)::int from app.scans s where s.qr_code_id = "qr_codes"."id")`,
-    }).from(qrCodes)
-
-  async function find(id: string, ownerId: string) {
-    const [found] = await select().where(and(eq(qrCodes.id, id), eq(qrCodes.ownerId, ownerId)))
-    if (!found) throw new ApiError(404, 'not_found', 'There is no QR code with that ID.')
-    return found
   }
 
   async function checkLinks(type: QrType, data: QrData) {
@@ -191,7 +184,7 @@ export function qrCodeRoutes(services: Services) {
       }
       for (let attempt = 0; attempt < 5; attempt++) {
         const [row] = await db.insert(qrCodes).values({ ...values, shortCode: newShortCode() }).onConflictDoNothing({ target: qrCodes.shortCode }).returning()
-        if (row) return c.json(present(row, 0), 201)
+        if (row) return c.json(present(await findCode(db, row.id, actor.userId)), 201)
       }
       throw new Error('Could not find a free short code')
     },
@@ -201,6 +194,7 @@ export function qrCodeRoutes(services: Services) {
     createRoute({
       method: 'get', path: '/', tags: ['QR codes'], security,
       summary: 'List your QR codes, newest first',
+      description: 'Includes the ones other people share with you. `role` tells them apart.',
       request: {
         query: z.object({
           limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -215,14 +209,15 @@ export function qrCodeRoutes(services: Services) {
       if (cursor) {
         // Postgres keeps microseconds and JavaScript doesn't, so look the row up instead of trusting its time.
         if (!z.uuid().safeParse(cursor).success) throw new ApiError(400, 'invalid', 'cursor: use nextCursor from the previous page')
-        after = sql`(${qrCodes.createdAt}, ${qrCodes.id}) < (select created_at, id from app.qr_codes where id = ${cursor} and owner_id = ${c.get('actor').userId})`
+        after = sql`(${qrCodes.createdAt}, ${qrCodes.id}) < (select created_at, id from app.qr_codes where id = ${cursor})`
       }
-      const rows = await select()
-        .where(and(eq(qrCodes.ownerId, c.get('actor').userId), after))
+      const { userId } = c.get('actor')
+      const rows = await selectCodes(db, userId)
+        .where(and(canSee(db, userId), after))
         .orderBy(desc(qrCodes.createdAt), desc(qrCodes.id))
         .limit(limit + 1)
       const page = rows.slice(0, limit)
-      return c.json({ items: page.map(({ row, scanCount }) => present(row, scanCount)), nextCursor: rows.length > limit ? page.at(-1)!.row.id : null }, 200)
+      return c.json({ items: page.map(present), nextCursor: rows.length > limit ? page.at(-1)!.row.id : null }, 200)
     },
   )
 
@@ -232,8 +227,7 @@ export function qrCodeRoutes(services: Services) {
       request: { params }, responses: { 200: json(QrCode, 'The QR code'), 401: errors[401], 404: errors[404] },
     }),
     async (c) => {
-      const { row, scanCount } = await find(c.req.valid('param').id, c.get('actor').userId)
-      return c.json(present(row, scanCount), 200)
+      return c.json(present(await findCode(db, c.req.valid('param').id, c.get('actor').userId)), 200)
     },
   )
 
@@ -264,7 +258,8 @@ export function qrCodeRoutes(services: Services) {
     }),
     async (c) => {
       const actor = c.get('actor')
-      const { row, scanCount } = await find(c.req.valid('param').id, actor.userId)
+      const found = await findCode(db, c.req.valid('param').id, actor.userId, 'editor')
+      const { row } = found
       const body = c.req.valid('json')
       const type = body.type ?? row.type
       let data: QrData | undefined
@@ -281,15 +276,15 @@ export function qrCodeRoutes(services: Services) {
         data = parsed.data
         await checkLinks(type, data)
       }
-      if (!body.name && !data && !body.style) return c.json(present(row, scanCount), 200)
+      if (!body.name && !data && !body.style) return c.json(present(found), 200)
       const [saved] = await db
         .update(qrCodes)
         // Always written as a pair, so two edits at once can't leave one type with another's data.
         .set({ name: body.name, ...(data && { type, data }), style: body.style && ({ ...row.style, ...body.style } as QrStyle) })
-        .where(and(eq(qrCodes.id, row.id), eq(qrCodes.ownerId, actor.userId)))
+        .where(eq(qrCodes.id, row.id))
         .returning()
       if (!saved) throw new ApiError(404, 'not_found', 'There is no QR code with that ID.')
-      return c.json(present(saved, scanCount), 200)
+      return c.json(present({ ...found, row: saved }), 200)
     },
   )
 
@@ -297,11 +292,11 @@ export function qrCodeRoutes(services: Services) {
     createRoute({
       method: 'delete', path: '/{id}', tags: ['QR codes'], security,
       summary: 'Delete a QR code and its scans',
-      description: 'Printed copies stop working. This cannot be undone.',
+      description: 'Printed copies stop working, for everyone it is shared with. This cannot be undone, and only the owner can do it.',
       request: { params }, responses: { 204: { description: 'Deleted' }, 401: errors[401], 403: errors[403], 404: errors[404] },
     }),
     async (c) => {
-      const { row } = await find(c.req.valid('param').id, c.get('actor').userId)
+      const { row } = await findCode(db, c.req.valid('param').id, c.get('actor').userId, 'owner')
       await db.delete(qrCodes).where(eq(qrCodes.id, row.id))
       return c.body(null, 204)
     },
@@ -327,7 +322,7 @@ export function qrCodeRoutes(services: Services) {
       },
     }),
     async (c) => {
-      const { row } = await find(c.req.valid('param').id, c.get('actor').userId)
+      const { row } = await findCode(db, c.req.valid('param').id, c.get('actor').userId)
       const { format, size } = c.req.valid('query')
       const svg = renderSvg(contentFor(row.type, row.data, scanUrl(row.shortCode)), row.style, size)
       const headers = {
@@ -354,7 +349,7 @@ export function qrCodeRoutes(services: Services) {
       responses: { 200: json(Stats, 'Scans in the last `days` days'), 400: errors[400], 401: errors[401], 404: errors[404] },
     }),
     async (c) => {
-      const { row } = await find(c.req.valid('param').id, c.get('actor').userId)
+      const { row } = await findCode(db, c.req.valid('param').id, c.get('actor').userId)
       const { days, timezone } = c.req.valid('query')
       const local = sql`(scanned_at at time zone ${timezone}::text)`
       const today = sql`(now() at time zone ${timezone}::text)::date`

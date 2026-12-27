@@ -1,12 +1,22 @@
 import { createRoute, z } from '@hono/zod-openapi'
-import { and, count, desc, eq } from 'drizzle-orm'
+import { and, count, countDistinct, desc, eq } from 'drizzle-orm'
 import { keepCodes } from '../auth/account.ts'
-import { ApiError, type Services } from '../context.ts'
-import { apiKeys, qrCodes } from '../db/schema.ts'
+import { ApiError, type Actor, type Services } from '../context.ts'
+import { apiKeys, profiles, qrCodePeople, qrCodes } from '../db/schema.ts'
 import { newApiKey, sha256 } from '../lib/crypto.ts'
 import { errors, json, router, security, sessionOnly, sessionOnlySecurity, signedIn } from './shared.ts'
 
 const MAX_KEYS = 20
+
+const Me = z
+  .object({
+    id: z.uuid(),
+    guest: z.boolean(),
+    name: z.string().nullable().openapi({ description: 'What people see when you share a QR code or join one. Null until you pick it.' }),
+    qrCodes: z.number().int().openapi({ description: 'How many you own' }),
+    shared: z.number().int().openapi({ description: 'How many of those are shared with other people' }),
+  })
+  .openapi('Me')
 
 const ApiKey = z
   .object({
@@ -33,17 +43,41 @@ export function meRoutes(services: Services) {
   const app = router()
   app.use('/*', signedIn(services))
 
+  async function me({ userId, guest }: Actor): Promise<z.input<typeof Me>> {
+    const [[mine], [shared], [profile]] = await Promise.all([
+      db.select({ total: count() }).from(qrCodes).where(eq(qrCodes.ownerId, userId)),
+      db.select({ total: countDistinct(qrCodes.id) }).from(qrCodes).innerJoin(qrCodePeople, eq(qrCodePeople.qrCodeId, qrCodes.id)).where(eq(qrCodes.ownerId, userId)),
+      db.select().from(profiles).where(eq(profiles.userId, userId)),
+    ])
+    return { id: userId, guest, name: profile?.name ?? null, qrCodes: mine!.total, shared: shared!.total }
+  }
+
   app.openapi(
     createRoute({
       method: 'get', path: '/', tags: ['Account'], security, summary: 'Who this sign-in or API key belongs to',
-      responses: { 200: json(z.object({ id: z.uuid(), guest: z.boolean(), qrCodes: z.number().int() }), 'You'), 401: errors[401] },
+      responses: { 200: json(Me, 'You'), 401: errors[401] },
     }),
     async (c) => {
       const actor = c.get('actor')
       // Covers accounts that stopped being guests without us seeing it.
       if (!actor.guest) await keepCodes(db, actor.userId)
-      const [row] = await db.select({ total: count() }).from(qrCodes).where(eq(qrCodes.ownerId, actor.userId))
-      return c.json({ id: actor.userId, guest: actor.guest, qrCodes: row!.total }, 200)
+      return c.json(await me(actor), 200)
+    },
+  )
+
+  app.openapi(
+    createRoute({
+      method: 'patch', path: '/', tags: ['Account'], security, summary: 'Change your name',
+      description: 'People see it on the QR codes you share with them. You need one before you can share or join.',
+      request: { body: { required: true, content: { 'application/json': { schema: z.strictObject({ name: z.string().trim().min(1, 'Enter a name').max(60).regex(/^\P{Cc}+$/u, 'Use one line of text') }) } } } },
+      responses: { 200: json(Me, 'Saved'), 400: errors[400], 401: errors[401], 403: errors[403] },
+    }),
+    async (c) => {
+      const actor = c.get('actor')
+      if (actor.guest) throw new ApiError(403, 'guest', 'Sign up to share QR codes.')
+      const { name } = c.req.valid('json')
+      await db.insert(profiles).values({ userId: actor.userId, name }).onConflictDoUpdate({ target: profiles.userId, set: { name } })
+      return c.json(await me(actor), 200)
     },
   )
 
