@@ -41,6 +41,44 @@ describe('editing after printing', () => {
     const [row] = await t.db.select().from(qrCodes).where(eq(qrCodes.id, wifi.id))
     expect((await t.scan(`/r/${row!.shortCode}`)).status).toBe(404) // never hand out the password
   })
+
+  it('changes the type of the same printed code, and keeps its scans', async () => {
+    const code = await create({ type: 'url', data: { url: 'example.com' } })
+    await t.scan(pathOf(code))
+    await t.settle()
+    const patch = (body: unknown) => user.call('PATCH', `/v1/qr-codes/${code.id}`, body)
+
+    const app = await patch({ type: 'app_store', data: { appStoreUrl: 'apps.apple.com/app/id1', fallbackUrl: 'example.com' } })
+    expect(app.body).toMatchObject({ type: 'app_store', name: 'example.com', scanUrl: code.scanUrl, content: code.content, scanCount: 1 })
+    expect(app.body.data).toEqual({ appStoreUrl: 'https://apps.apple.com/app/id1', fallbackUrl: 'https://example.com/' })
+    expect((await t.scan(pathOf(code), { 'user-agent': 'iPhone Safari' })).headers.get('location')).toBe('https://apps.apple.com/app/id1')
+
+    expect((await patch({ type: 'contact', data: { firstName: 'Ada' } })).body).toMatchObject({ type: 'contact', data: { firstName: 'Ada' } })
+    expect((await t.scan(pathOf(code))).headers.get('content-type')).toContain('text/vcard')
+
+    expect((await patch({ type: 'url', data: { url: 'example.com/back' } })).status).toBe(200)
+    expect((await t.scan(pathOf(code))).headers.get('location')).toBe('https://example.com/back')
+  })
+
+  it('refuses a new type without the right data, and leaves the code alone', async () => {
+    await t.db.insert(blockedHosts).values({ host: 'bad-app.example' })
+    const code = await create({ type: 'url', data: { url: 'example.com' } })
+    for (const [body, error] of [
+      [{ type: 'app_store' }, 'invalid'],
+      [{ type: 'contact', data: { url: 'example.com' } }, 'invalid'],
+      [{ type: 'app_store', data: {} }, 'invalid'],
+      [{ type: 'app_store', data: { playStoreUrl: 'bad-app.example' } }, 'blocked_link'],
+      [{ type: 'wifi', data: { ssid: 'Cafe', password: 'espresso' } }, 'not_editable'],
+    ] as const) {
+      expect(await user.call('PATCH', `/v1/qr-codes/${code.id}`, body)).toMatchObject({ status: 400, body: { error: { code: error } } })
+    }
+    expect((await user.call('GET', `/v1/qr-codes/${code.id}`)).body).toEqual(code)
+    // Sending the type it already has is fine.
+    expect((await user.call('PATCH', `/v1/qr-codes/${code.id}`, { type: 'url', name: 'Menu' })).body).toMatchObject({ type: 'url', name: 'Menu', data: code.data })
+
+    const wifi = await create({ type: 'wifi', data: { ssid: 'Cafe', password: 'espresso' } })
+    expect((await user.call('PATCH', `/v1/qr-codes/${wifi.id}`, { type: 'url', data: { url: 'example.com' } })).body.error.code).toBe('not_editable')
+  })
 })
 
 describe('scanning', () => {

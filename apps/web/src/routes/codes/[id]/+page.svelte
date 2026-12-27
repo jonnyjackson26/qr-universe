@@ -2,14 +2,15 @@
   import { renderSvg, styleWarnings, type QrStyle } from '@qr-universe/qr'
   import { goto } from '$app/navigation'
   import { page } from '$app/state'
-  import { api, type QrCode, type Stats } from '#lib/api.ts'
+  import { api, type QrCode, type QrType, type Stats } from '#lib/api.ts'
   import Brackets from '#lib/Brackets.svelte'
   import Fields from '#lib/Fields.svelte'
   import { session } from '#lib/session.svelte.ts'
-  import { count, day, destination } from '#lib/words.ts'
+  import { carryOver, count, day, destination, kindName, switchable } from '#lib/words.ts'
 
   let code = $state<QrCode | null>(null)
   let stats = $state<Stats | null>(null)
+  let type = $state<QrType>('url')
   let data = $state<Record<string, any>>({})
   let name = $state('')
   let style = $state<QrStyle | null>(null)
@@ -22,14 +23,21 @@
   const id = $derived(page.params.id)
   const svg = $derived(code && style ? renderSvg(code.content, style, 512) : '')
   const warnings = $derived(style ? styleWarnings(style) : [])
-  const detailsChanged = $derived(!!code && (name.trim() !== code.name || JSON.stringify(clean(data)) !== JSON.stringify(code.data)))
+  const detailsChanged = $derived(!!code && (name.trim() !== code.name || type !== code.type || JSON.stringify(clean(data)) !== JSON.stringify(code.data)))
   const styleChanged = $derived(!!code && !!style && JSON.stringify(style) !== JSON.stringify(code.style))
 
   function show(next: QrCode) {
     code = next
     name = next.name
+    type = next.type
     data = { ...next.data }
     style = { ...next.style }
+  }
+
+  /** Only on screen until Save. Going back to the saved type brings its details back. */
+  function choose(next: QrType) {
+    data = next === code!.type ? { ...code!.data } : carryOver(type, data, next)
+    type = next
   }
 
   $effect(() => {
@@ -50,10 +58,10 @@
     saving = true
     problem = said = ''
     try {
-      const keep = { data: { ...data }, name, style: { ...style! } }
+      const keep = { type, data: { ...data }, name, style: { ...style! } }
       show(await api<QrCode>('PATCH', `/qr-codes/${id}`, body))
       // Saving one form shouldn't undo what's half done in the other.
-      if (body.style) ({ data, name } = keep)
+      if (body.style) ({ type, data, name } = keep)
       else style = keep.style
       said = done
     } catch (error) {
@@ -65,7 +73,7 @@
 
   const saveDetails = (event: SubmitEvent) => {
     event.preventDefault()
-    void save({ name, ...(code!.dynamic ? { data: clean(data) } : {}) }, code!.dynamic ? 'Saved. Printed copies follow along.' : 'Saved.')
+    void save({ name, ...(code!.dynamic ? { type, data: clean(data) } : {}) }, code!.dynamic ? 'Saved. Printed copies follow along.' : 'Saved.')
   }
 
   async function download(format: 'svg' | 'png') {
@@ -149,10 +157,17 @@
       <p class="status" aria-live="polite">{#if problem}<span class="wrong">{problem}</span>{:else}{said}{/if}</p>
 
       <form onsubmit={saveDetails}>
-        {#if code.type === 'url'}
+        {#if code.dynamic}
+          <label class="field"><span>Type</span>
+            <select value={type} onchange={(event) => choose(event.currentTarget.value as QrType)}>
+              {#each switchable as kind}<option value={kind}>{kindName[kind]}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#if type === 'url'}
           <label class="field"><span>Goes to</span><input bind:value={data.url} inputmode="url" required autocomplete="off" spellcheck="false" /></label>
         {:else if code.dynamic}
-          <Fields type={code.type} bind:data />
+          <Fields {type} bind:data />
         {:else}
           <p class="quiet">Wi-Fi details are inside the picture. To change them, make a new code and print it again.</p>
         {/if}

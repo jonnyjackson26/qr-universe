@@ -42,16 +42,23 @@ const CreateQrCode = z
   .discriminatedUnion('type', [variant('url'), variant('app_store'), variant('contact'), variant('wifi')])
   .openapi('CreateQrCode', { example: { type: 'url', data: { url: 'https://example.com/menu' }, name: 'Table menu' } })
 
+const Type = z.enum(['url', 'app_store', 'contact', 'wifi'])
+
 const UpdateQrCode = z
-  .strictObject({ name, data: z.record(z.string(), z.unknown()), style: Style })
+  .strictObject({
+    name,
+    type: Type.openapi({ description: 'A new type needs its `data` in the same request. Codes cannot change to or from `wifi`.' }),
+    data: z.record(z.string(), z.unknown()),
+    style: Style,
+  })
   .partial()
-  .openapi('UpdateQrCode', { example: { data: { url: 'https://example.com/new-menu' } } })
+  .openapi('UpdateQrCode')
 
 const QrCode = z
   .object({
     id: z.uuid(),
     name: z.string(),
-    type: z.enum(['url', 'app_store', 'contact', 'wifi']),
+    type: Type,
     data: z.record(z.string(), z.unknown()),
     style: z.object({
       foreground: z.string(),
@@ -60,7 +67,7 @@ const QrCode = z
       corners: z.string(),
       logo: z.string().nullable(),
     }),
-    dynamic: z.boolean().openapi({ description: 'True if the destination can change and scans are counted. Wi-Fi codes are not dynamic.' }),
+    dynamic: z.boolean().openapi({ description: 'True if the type and data can change and scans are counted. Wi-Fi codes are not dynamic.' }),
     scanUrl: z.string().nullable().openapi({ example: 'https://qr-universe.com/r/abc2345' }),
     content: z.string().openapi({ description: 'The exact text inside the picture' }),
     status: z.enum(['active', 'expired']),
@@ -160,7 +167,7 @@ export function qrCodeRoutes(services: Services) {
     createRoute({
       method: 'post', path: '/', tags: ['QR codes'], security,
       summary: 'Create a QR code',
-      description: 'Links, app downloads and contacts can be edited after printing. Wi-Fi details go inside the picture, so those codes cannot be edited or counted.',
+      description: 'Links, app downloads and contacts can be edited after printing, and changed into one another. Wi-Fi details go inside the picture, so those codes cannot be edited or counted.',
       request: { body: { required: true, content: { 'application/json': { schema: CreateQrCode } } } },
       responses: { 201: json(QrCode, 'Created'), ...errors },
     }),
@@ -234,31 +241,51 @@ export function qrCodeRoutes(services: Services) {
     createRoute({
       method: 'patch', path: '/{id}', tags: ['QR codes'], security,
       summary: 'Edit a QR code',
-      description: 'Send only what changes. New `data` replaces the old `data`; `style` is merged. Printed codes follow the new destination right away.',
-      request: { params, body: { required: true, content: { 'application/json': { schema: UpdateQrCode } } } },
+      description: 'Send only what changes. New `data` replaces the old `data`; `style` is merged. To change the type, send `type` and its `data` together. Printed codes follow right away, and keep their scans.',
+      request: {
+        params,
+        body: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: UpdateQrCode,
+              examples: {
+                destination: { summary: 'Change where a link goes', value: { data: { url: 'https://example.com/new-menu' } } },
+                type: {
+                  summary: 'Turn a link into an app download',
+                  value: { type: 'app_store', data: { appStoreUrl: 'https://apps.apple.com/app/id123456789', fallbackUrl: 'https://example.com' } },
+                },
+              },
+            },
+          },
+        },
+      },
       responses: { 200: json(QrCode, 'Saved'), ...errors },
     }),
     async (c) => {
       const actor = c.get('actor')
       const { row, scanCount } = await find(c.req.valid('param').id, actor.userId)
       const body = c.req.valid('json')
+      const type = body.type ?? row.type
       let data: QrData | undefined
-      if (body.data) {
-        if (!isDynamic(row.type)) {
+      if (body.data || type !== row.type) {
+        if (!isDynamic(row.type) || !isDynamic(type)) {
           throw new ApiError(400, 'not_editable', 'Wi-Fi details are inside the picture. Make a new code instead, and reprint it.')
         }
-        const parsed = dataSchemas[row.type].safeParse(body.data)
+        if (!body.data) throw new ApiError(400, 'invalid', 'data: Send the data for the new type too')
+        const parsed = dataSchemas[type].safeParse(body.data)
         if (!parsed.success) {
           const issue = parsed.error.issues[0]!
           throw new ApiError(400, 'invalid', `${['data', ...issue.path].join('.')}: ${issue.message}`)
         }
         data = parsed.data
-        await checkLinks(row.type, data)
+        await checkLinks(type, data)
       }
       if (!body.name && !data && !body.style) return c.json(present(row, scanCount), 200)
       const [saved] = await db
         .update(qrCodes)
-        .set({ name: body.name, data, style: body.style && ({ ...row.style, ...body.style } as QrStyle) })
+        // Always written as a pair, so two edits at once can't leave one type with another's data.
+        .set({ name: body.name, ...(data && { type, data }), style: body.style && ({ ...row.style, ...body.style } as QrStyle) })
         .where(and(eq(qrCodes.id, row.id), eq(qrCodes.ownerId, actor.userId)))
         .returning()
       if (!saved) throw new ApiError(404, 'not_found', 'There is no QR code with that ID.')

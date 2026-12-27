@@ -40,6 +40,7 @@ One server does everything: the API, scan redirects, Swagger docs and the websit
 - **Signing up** uses the normal sign-in, then `POST /v1/me/claim-guest` moves the guest's codes over. It works the same for new and existing accounts and for every sign-in method.
 - **Links** look like `qr-universe.com/r/abc2345`. That is short enough for a 29 x 29 code. Old `/api/scan/...` links keep working.
 - **Wi-Fi codes** hold the password in the picture, because that is what phones read. They can't be edited, counted or paused.
+- **Links, apps and contacts can change into one another.** Their picture only holds our link, so printed codes follow and keep their scans. Wi-Fi codes can't change to or from another type. The type and its data are always saved together.
 - **Scans** store country, region, city, device, system and browser. Never the IP address. Bots and link previews don't count.
 - **The auth server is never public.** Our server passes on only the calls sign-in needs, and never reveals whether an address has an account.
 - **API keys** can manage codes. They can't touch the account or other keys.

@@ -1,4 +1,4 @@
-import type { QrCode } from './api.ts'
+import type { QrCode, QrType } from './api.ts'
 
 const number = new Intl.NumberFormat()
 export const count = (value: number, one: string, many = `${one}s`) => `${number.format(value)} ${value === 1 ? one : many}`
@@ -15,6 +15,20 @@ export function destination({ type, data }: Pick<QrCode, 'type' | 'data'>): stri
 }
 
 export const kindName = { url: 'Link', app_store: 'App', contact: 'Contact', wifi: 'Wi-Fi' } as const
+
+/** The kinds that can change into one another. Wi-Fi can't: its details are inside the picture. */
+export const switchable = ['url', 'app_store', 'contact'] as const
+
+/** What the new type can use from the old one: its link. The app has the same rules in its words.ts. */
+export function carryOver(from: QrType, data: Record<string, any>, to: QrType): Record<string, any> {
+  const link = String((from === 'app_store' ? data.fallbackUrl || data.appStoreUrl || data.playStoreUrl : from === 'contact' ? data.website : data.url) ?? '').trim()
+  if (!link) return {}
+  if (to === 'url') return { url: link }
+  if (to === 'contact') return { website: link }
+  if (to !== 'app_store') return {}
+  if (/^(https?:\/\/)?(apps|itunes)\.apple\.com\//i.test(link)) return { appStoreUrl: link }
+  return /^(https?:\/\/)?play\.google\.com\//i.test(link) ? { playStoreUrl: link } : { fallbackUrl: link }
+}
 
 /** The same rules as the server, to say "ready" while someone types. */
 export function looksLikeLink(value: string): boolean {
