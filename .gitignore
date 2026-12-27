@@ -11,3 +11,5 @@ build/
 supabase/.temp/
 supabase/.branches/
 supabase/templates/
+.vercel
+.env*
