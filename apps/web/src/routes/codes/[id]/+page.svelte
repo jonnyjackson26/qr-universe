@@ -5,6 +5,7 @@
   import { api, type QrCode, type QrType, type Stats } from '#lib/api.ts'
   import Brackets from '#lib/Brackets.svelte'
   import Fields from '#lib/Fields.svelte'
+  import History from '#lib/History.svelte'
   import People from '#lib/People.svelte'
   import { session } from '#lib/session.svelte.ts'
   import { carryOver, count, day, destination, kindName, switchable } from '#lib/words.ts'
@@ -18,6 +19,8 @@
   let problem = $state('')
   let said = $state('')
   let saving = $state(false)
+  /** Counts what may be new in the history. */
+  let changes = $state(0)
 
   const clean = (value: Record<string, any>) => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== '' && v !== undefined))
 
@@ -62,6 +65,7 @@
     try {
       const keep = { type, data: { ...data }, name, style: { ...style! } }
       show(await api<QrCode>('PATCH', `/qr-codes/${id}`, body))
+      changes += 1
       // Saving one form shouldn't undo what's half done in the other.
       if (body.style) ({ type, data, name } = keep)
       else style = keep.style
@@ -118,7 +122,7 @@
   }
 
   async function remove() {
-    if (!confirm(`Delete this code? Printed copies will stop working${code!.people ? ', and the people you share it with lose it too' : ''}. You can’t undo it.`)) return
+    if (!confirm(`Delete this code and its history? Printed copies will stop working${code!.people ? ', and the people you share it with lose it too' : ''}. You can’t undo it.`)) return
     try {
       await api('DELETE', `/qr-codes/${id}`)
       await goto('/codes')
@@ -226,7 +230,10 @@
         </section>
       {/if}
 
-      {#key code.id}<People {code} />{/key}
+      {#key code.id}
+        <People {code} onchange={() => (changes += 1)} />
+        <History id={code.id} {changes} />
+      {/key}
 
       {#if code.role === 'owner'}<button class="link delete" onclick={remove}>Delete this code</button>{/if}
     </div>

@@ -13,6 +13,7 @@ import { ApiError, type AppEnv, type Services } from './context.ts'
 import { sameSecret } from './lib/crypto.ts'
 import { apiKeyRoutes, meRoutes } from './routes/account.ts'
 import { appLinkRoutes } from './routes/app-links.ts'
+import { historyRoutes } from './routes/history.ts'
 import { qrCodeRoutes } from './routes/qr-codes.ts'
 import { inviteRoutes, peopleRoutes } from './routes/sharing.ts'
 import { scanRoutes } from './routes/scan.ts'
@@ -60,6 +61,7 @@ export function createApp(services: Services, website?: Hono) {
 
   app.route('/v1/qr-codes', qrCodeRoutes(services))
   app.route('/v1/qr-codes', peopleRoutes(services))
+  app.route('/v1/qr-codes', historyRoutes(services))
   app.route('/v1/invites', inviteRoutes(services))
   app.route('/v1/api-keys', apiKeyRoutes(services))
   app.route('/v1/me', meRoutes(services))

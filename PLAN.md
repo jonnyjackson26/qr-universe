@@ -47,6 +47,7 @@ One server does everything: the API, scan redirects, Swagger docs and the websit
 - **Invite links** make viewers or editors, never admins. They last 7 days for any number of people unless you say otherwise. Opening one never lowers a role, and joining takes a tap. At most 100 people and 20 working links per code.
 - **People see a name** you choose once, never your email address or phone number. Guests have to sign up to share or join.
 - **Two people editing:** the last save wins.
+- **History** has an entry for each thing that changed on a QR code and for people who joined, left, were removed or changed role. Everyone on the QR code sees it, for as long as the QR code exists. It's written in the same transaction as the change. The value from before is kept but not shown, so restoring can come later; for logos only that they changed. Deleting an account takes the name off its entries.
 - **API keys** can manage codes, people and invite links, as far as their person's role goes. Read-only keys can't see invite links, because a link lets people in. No key can touch the account's sign-in or other keys.
 - **Hosting:** Vercel for the website and API, a new Supabase cloud project for data and sign-in. Vercel's free plan is for non-commercial use, so upgrade or move before charging for anything.
 - **Settings live in this repo.** `supabase/config.jsonc` and `vercel.json` hold them, and `pnpm cloud` applies them.

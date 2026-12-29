@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { ApiError, clientIp, type Services } from '../context.ts'
 import { blockedHosts, qrCodes } from '../db/schema.ts'
 import { canSee, findCode, type Found, Role, selectCodes } from '../lib/access.ts'
+import { changesBetween, record } from '../lib/history.ts'
 import { maskIp, newShortCode } from '../lib/crypto.ts'
 import { renderPng } from '../lib/png.ts'
 import { contentFor, dataSchemas, isDynamic, linksIn, type QrData, type QrType } from '../lib/qr-types.ts'
@@ -183,7 +184,11 @@ export function qrCodeRoutes(services: Services) {
         expiresAt: actor.guest ? new Date(Date.now() + GUEST_DAYS * DAY * 1000) : null,
       }
       for (let attempt = 0; attempt < 5; attempt++) {
-        const [row] = await db.insert(qrCodes).values({ ...values, shortCode: newShortCode() }).onConflictDoNothing({ target: qrCodes.shortCode }).returning()
+        const row = await db.transaction(async (tx) => {
+          const [made] = await tx.insert(qrCodes).values({ ...values, shortCode: newShortCode() }).onConflictDoNothing({ target: qrCodes.shortCode }).returning()
+          if (made) await record(tx, made.id, actor, [{ what: 'created' }])
+          return made
+        })
         if (row) return c.json(present(await findCode(db, row.id, actor.userId)), 201)
       }
       throw new Error('Could not find a free short code')
@@ -277,12 +282,19 @@ export function qrCodeRoutes(services: Services) {
         await checkLinks(type, data)
       }
       if (!body.name && !data && !body.style) return c.json(present(found), 200)
-      const [saved] = await db
-        .update(qrCodes)
-        // Always written as a pair, so two edits at once can't leave one type with another's data.
-        .set({ name: body.name, ...(data && { type, data }), style: body.style && ({ ...row.style, ...body.style } as QrStyle) })
-        .where(eq(qrCodes.id, row.id))
-        .returning()
+      const saved = await db.transaction(async (tx) => {
+        // Locked, so two edits at once each see what the other did.
+        const [before] = await tx.select().from(qrCodes).where(eq(qrCodes.id, row.id)).for('update')
+        if (!before) return
+        const [after] = await tx
+          .update(qrCodes)
+          // Always written as a pair, so two edits at once can't leave one type with another's data.
+          .set({ name: body.name, ...(data && { type, data }), style: body.style && ({ ...before.style, ...body.style } as QrStyle) })
+          .where(eq(qrCodes.id, row.id))
+          .returning()
+        await record(tx, row.id, actor, changesBetween(before, after!))
+        return after
+      })
       if (!saved) throw new ApiError(404, 'not_found', 'There is no QR code with that ID.')
       return c.json(present({ ...found, row: saved }), 200)
     },
@@ -291,7 +303,7 @@ export function qrCodeRoutes(services: Services) {
   app.openapi(
     createRoute({
       method: 'delete', path: '/{id}', tags: ['QR codes'], security,
-      summary: 'Delete a QR code and its scans',
+      summary: 'Delete a QR code, its scans and its history',
       description: 'Printed copies stop working, for everyone it is shared with. This cannot be undone, and only the owner can do it.',
       request: { params }, responses: { 204: { description: 'Deleted' }, 401: errors[401], 403: errors[403], 404: errors[404] },
     }),

@@ -15,6 +15,13 @@
       "when": 1798349748812,
       "tag": "0001_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798514141623,
+      "tag": "0002_history",
+      "breakpoints": true
     }
   ]
 }

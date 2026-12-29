@@ -25,6 +25,21 @@ export type Me = { id: string; guest: boolean; name: string | null; qrCodes: num
 export type Person = { id: string; name: string | null; role: Role; you: boolean }
 export type Invite = { id: string; url: string; role: 'viewer' | 'editor'; maxUses: number | null; uses: number; expiresAt: string | null }
 export type InvitePreview = { qrCode: { id: string; name: string }; role: 'viewer' | 'editor'; invitedBy: string | null; yourRole: Role | null }
+export type Who = { id: string; name: string | null; you: boolean }
+export type HistoryEntry = {
+  id: string
+  what:
+    | 'created' | 'name' | 'type' | 'url' | 'appStoreUrl' | 'playStoreUrl' | 'fallbackUrl'
+    | 'firstName' | 'lastName' | 'organization' | 'title' | 'phone' | 'email' | 'website'
+    | 'foreground' | 'background' | 'dots' | 'corners' | 'logo' | 'joined' | 'role' | 'left' | 'removed'
+  action: 'added' | 'changed' | 'removed'
+  to: string | null
+  /** Null once they delete their account. */
+  by: Who | null
+  person: Who | null
+  apiKey: boolean
+  at: string
+}
 export type Breakdown = { name: string | null; scans: number }[]
 export type Stats = {
   total: number

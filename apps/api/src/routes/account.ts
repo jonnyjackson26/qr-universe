@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi'
 import { and, count, countDistinct, desc, eq } from 'drizzle-orm'
 import { keepCodes } from '../auth/account.ts'
 import { ApiError, type Actor, type Services } from '../context.ts'
-import { apiKeys, profiles, qrCodePeople, qrCodes } from '../db/schema.ts'
+import { apiKeys, history, profiles, qrCodePeople, qrCodes } from '../db/schema.ts'
 import { newApiKey, sha256 } from '../lib/crypto.ts'
 import { errors, json, router, security, sessionOnly, sessionOnlySecurity, signedIn } from './shared.ts'
 
@@ -103,7 +103,10 @@ export function meRoutes(services: Services) {
       // The token may be from before the guest became a real account. Never take codes from one.
       const current = await auth.getUserById(guest.sub)
       if (current && !current.is_anonymous) throw new ApiError(400, 'invalid_guest', 'That guest session is not valid.')
-      const moved = await db.update(qrCodes).set({ ownerId: actor.userId, expiresAt: null }).where(eq(qrCodes.ownerId, guest.sub)).returning({ id: qrCodes.id })
+      const moved = await db.transaction(async (tx) => {
+        await tx.update(history).set({ userId: actor.userId }).where(eq(history.userId, guest.sub))
+        return tx.update(qrCodes).set({ ownerId: actor.userId, expiresAt: null }).where(eq(qrCodes.ownerId, guest.sub)).returning({ id: qrCodes.id })
+      })
       services.later(auth.deleteUser(guest.sub))
       return c.json({ moved: moved.length }, 200)
     },

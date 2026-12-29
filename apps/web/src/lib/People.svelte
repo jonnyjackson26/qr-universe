@@ -5,7 +5,7 @@
   import { session } from './session.svelte.ts'
   import { count, day, roleName } from './words.ts'
 
-  let { code }: { code: QrCode } = $props()
+  let { code, onchange }: { code: QrCode; onchange: () => void } = $props()
 
   let people = $state<Person[]>([])
   let invites = $state<Invite[]>([])
@@ -49,6 +49,7 @@
   const changeRole = (person: Person, next: Role) => run(async () => {
     try {
       await api('PATCH', `${path}/people/${person.id}`, { role: next })
+      onchange()
     } finally {
       await load()
     }
@@ -61,6 +62,7 @@
     void run(async () => {
       await api('DELETE', `${path}/people/${person.id}`)
       if (person.you) return void (await goto('/codes'))
+      onchange()
       people = people.filter((other) => other.id !== person.id)
       if (invites.length && confirm('Turn off the invite links too? Anyone who still has one can join again.')) {
         await api('DELETE', `${path}/invites`)

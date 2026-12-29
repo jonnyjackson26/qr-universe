@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
-import { bigint, bigserial, check, index, integer, jsonb, pgSchema, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { bigint, bigserial, boolean, check, index, integer, jsonb, pgSchema, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import type { QrStyle } from '@qr-universe/qr'
+import type { HistoryKind } from '../lib/history.ts'
 import type { QrData, QrType } from '../lib/qr-types.ts'
 
 /**
@@ -77,6 +78,26 @@ export const profiles = app.table('profiles', {
   name: text().notNull(),
   createdAt: createdAt(),
 })
+
+/** What happened to a QR code and the people on it. Kept as long as the QR code. */
+export const history = app.table(
+  'history',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    qrCodeId: uuid('qr_code_id').notNull().references(() => qrCodes.id, { onDelete: 'cascade' }),
+    /** Who did it. Null once they delete their account. */
+    userId: uuid('user_id'),
+    /** Who it happened to, if it's about a person. Null once they delete their account. */
+    personId: uuid('person_id'),
+    viaKey: boolean('via_key').notNull().default(false),
+    what: text().$type<HistoryKind>().notNull(),
+    /** Not shown anywhere yet. Kept so a change can be undone one day. For a type, JSON with its details. */
+    before: text(),
+    after: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('history_code_idx').on(t.qrCodeId, t.id), index('history_user_idx').on(t.userId), index('history_person_idx').on(t.personId)],
+)
 
 /** No IP addresses or coordinates, on purpose. */
 export const scans = app.table(

@@ -3,6 +3,7 @@ import { and, count, desc, eq, sql } from 'drizzle-orm'
 import { ApiError, type Actor, type Services } from '../context.ts'
 import { invites, profiles, qrCodePeople, qrCodes } from '../db/schema.ts'
 import { atLeast, findCode, isLive, Role } from '../lib/access.ts'
+import { record } from '../lib/history.ts'
 import { newInviteToken } from '../lib/crypto.ts'
 import { allow, DAY, HOUR } from '../lib/rate-limit.ts'
 import { errors, identify, json, router, security, signedIn } from './shared.ts'
@@ -108,14 +109,18 @@ export function peopleRoutes(services: Services) {
     }),
     async (c) => {
       const { id, personId } = c.req.valid('param')
-      const { row } = await findCode(db, id, c.get('actor').userId, 'admin')
+      const actor = c.get('actor')
+      const { row } = await findCode(db, id, actor.userId, 'admin')
       if (personId === row.ownerId) throw new ApiError(400, 'owner', 'The owner’s role can’t change.')
-      const changed = await db
-        .update(qrCodePeople)
-        .set({ role: c.req.valid('json').role })
-        .where(and(eq(qrCodePeople.qrCodeId, row.id), eq(qrCodePeople.userId, personId)))
-        .returning({ id: qrCodePeople.userId })
-      if (!changed.length) throw new ApiError(404, 'not_found', 'They aren’t on this QR code.')
+      const { role } = c.req.valid('json')
+      await db.transaction(async (tx) => {
+        const them = and(eq(qrCodePeople.qrCodeId, row.id), eq(qrCodePeople.userId, personId))
+        const [before] = await tx.select().from(qrCodePeople).where(them).for('update')
+        if (!before) throw new ApiError(404, 'not_found', 'They aren’t on this QR code.')
+        if (before.role === role) return
+        await tx.update(qrCodePeople).set({ role }).where(them)
+        await record(tx, row.id, actor, [{ what: 'role', personId, before: before.role, after: role }])
+      })
       return c.body(null, 204)
     },
   )
@@ -129,14 +134,18 @@ export function peopleRoutes(services: Services) {
     }),
     async (c) => {
       const { id, personId } = c.req.valid('param')
-      const { userId } = c.get('actor')
-      const { row } = await findCode(db, id, userId, personId === userId ? 'viewer' : 'admin')
+      const actor = c.get('actor')
+      const leaving = personId === actor.userId
+      const { row } = await findCode(db, id, actor.userId, leaving ? 'viewer' : 'admin')
       if (personId === row.ownerId) throw new ApiError(400, 'owner', 'The owner can’t be removed.')
-      const removed = await db
-        .delete(qrCodePeople)
-        .where(and(eq(qrCodePeople.qrCodeId, row.id), eq(qrCodePeople.userId, personId)))
-        .returning({ id: qrCodePeople.userId })
-      if (!removed.length) throw new ApiError(404, 'not_found', 'They aren’t on this QR code.')
+      await db.transaction(async (tx) => {
+        const [removed] = await tx
+          .delete(qrCodePeople)
+          .where(and(eq(qrCodePeople.qrCodeId, row.id), eq(qrCodePeople.userId, personId)))
+          .returning()
+        if (!removed) throw new ApiError(404, 'not_found', 'They aren’t on this QR code.')
+        await record(tx, row.id, actor, [{ what: leaving ? 'left' : 'removed', personId, before: removed.role }])
+      })
       return c.body(null, 204)
     },
   )
@@ -279,6 +288,7 @@ export function inviteRoutes(services: Services) {
           .values({ qrCodeId: code.id, userId: actor.userId, role: invite.role })
           .onConflictDoUpdate({ target: [qrCodePeople.qrCodeId, qrCodePeople.userId], set: { role: invite.role } })
         await tx.update(invites).set({ uses: sql`${invites.uses} + 1` }).where(eq(invites.id, invite.id))
+        await record(tx, code.id, actor, [{ what: person ? 'role' : 'joined', personId: actor.userId, before: person?.role, after: invite.role }])
         return { qrCodeId: code.id, role: invite.role }
       })
       return c.json(result, 200)
