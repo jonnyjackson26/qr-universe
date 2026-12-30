@@ -10,7 +10,12 @@ export const session = $state({
   label: '',
   config: { appName: 'QR Universe', signIn: { email: false, phone: false, googleClientId: null, appleClientId: null } } as Config,
   signInOpen: false,
+  /** Signed in, but the guest's codes may still belong to the guest. */
+  moving: false,
 })
+
+/** Pages wait for this to load. Halfway through a sign-in, your own codes aren't yours yet. */
+export const settled = () => session.ready && !session.signInOpen && !session.moving
 
 export async function start() {
   supabase().auth.onAuthStateChange((_event, current) => {
@@ -24,6 +29,8 @@ export async function start() {
     supabase().auth.getSession(),
   ])
   if (config) session.config = config
+  // Left over if the codes couldn't move last time.
+  await claimGuest().catch(() => {})
   session.ready = true
 }
 
@@ -42,11 +49,16 @@ export async function ensureSomeone() {
 export async function signInKeepingCodes(signIn: () => Promise<{ error: { message: string } | null }>) {
   const before = (await supabase().auth.getSession()).data.session
   const guestToken = before?.user.is_anonymous ? before.access_token : null
-  const { error } = await signIn()
-  if (error) throw new Error(error.message)
-  if (!guestToken) return
-  localStorage.setItem('guest', guestToken)
-  await claimGuest()
+  session.moving = !!guestToken
+  try {
+    const { error } = await signIn()
+    if (error) throw new Error(error.message)
+    if (!guestToken) return
+    localStorage.setItem('guest', guestToken)
+    await claimGuest()
+  } finally {
+    session.moving = false
+  }
 }
 
 /** Tried again on the next visit if it didn't work the first time. */

@@ -7,7 +7,7 @@
   import Fields from '#lib/Fields.svelte'
   import History from '#lib/History.svelte'
   import People from '#lib/People.svelte'
-  import { session } from '#lib/session.svelte.ts'
+  import { session, settled } from '#lib/session.svelte.ts'
   import { carryOver, count, day, destination, kindName, switchable } from '#lib/words.ts'
 
   let code = $state<QrCode | null>(null)
@@ -46,7 +46,7 @@
   }
 
   $effect(() => {
-    if (!session.ready || session.signInOpen) return
+    if (!settled()) return
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
     void (async () => {
       try {

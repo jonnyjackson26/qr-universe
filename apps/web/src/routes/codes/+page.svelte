@@ -1,7 +1,7 @@
 <script lang="ts">
   import { renderSvg } from '@qr-universe/qr'
   import { api, type QrCode } from '#lib/api.ts'
-  import { session } from '#lib/session.svelte.ts'
+  import { session, settled } from '#lib/session.svelte.ts'
   import { count, day, destination } from '#lib/words.ts'
 
   let items = $state<QrCode[] | null>(null)
@@ -20,7 +20,7 @@
 
   // Again after signing in, when a guest's codes arrive.
   $effect(() => {
-    if (!session.ready || session.signInOpen) return
+    if (!settled()) return
     if (session.signedIn || session.guest) void load()
     else items = []
   })

@@ -3,7 +3,7 @@
   import { api, supabase, type ApiKey, type Me } from '#lib/api.ts'
   import NameForm from '#lib/NameForm.svelte'
   import SignInMethods from '#lib/SignInMethods.svelte'
-  import { session } from '#lib/session.svelte.ts'
+  import { session, settled } from '#lib/session.svelte.ts'
   import { day } from '#lib/words.ts'
 
   let me = $state<Me | null>(null)
@@ -25,7 +25,7 @@
   })
 
   $effect(() => {
-    if (session.ready && session.signedIn && !session.signInOpen) void load()
+    if (settled() && session.signedIn) void load()
   })
 
   const create = (event: SubmitEvent) => {

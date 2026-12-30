@@ -3,11 +3,11 @@
   import { onNavigate } from '$app/navigation'
   import { onMount, type Snippet } from 'svelte'
   import SignIn from '#lib/SignIn.svelte'
-  import { claimGuest, session, start } from '#lib/session.svelte.ts'
+  import { session, start } from '#lib/session.svelte.ts'
 
   let { children }: { children: Snippet } = $props()
 
-  onMount(() => void start().then(claimGuest).catch(() => {}))
+  onMount(() => void start())
 
   onNavigate((navigation) => {
     if (!document.startViewTransition) return

@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation'
   import { api, type Invite, type Me, type Person, type QrCode, type Role } from './api.ts'
   import NameForm from './NameForm.svelte'
-  import { session } from './session.svelte.ts'
+  import { session, settled } from './session.svelte.ts'
   import { count, day, roleName } from './words.ts'
 
   let { code, onchange }: { code: QrCode; onchange: () => void } = $props()
@@ -43,7 +43,7 @@
     me = you
   })
   $effect(() => {
-    if (session.signedIn) void load()
+    if (settled() && session.signedIn) void load()
   })
 
   const changeRole = (person: Person, next: Role) => run(async () => {

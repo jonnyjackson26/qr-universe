@@ -3,7 +3,7 @@
   import { page } from '$app/state'
   import { api, type InvitePreview, type Me } from '#lib/api.ts'
   import NameForm from '#lib/NameForm.svelte'
-  import { session } from '#lib/session.svelte.ts'
+  import { session, settled } from '#lib/session.svelte.ts'
 
   let invite = $state<InvitePreview | null>(null)
   let me = $state<Me | null>(null)
@@ -16,7 +16,7 @@
 
   // Again after signing in, when we know who's asking.
   $effect(() => {
-    if (!session.ready || session.signInOpen) return
+    if (!settled()) return
     const { signedIn } = session
     void (async () => {
       try {
